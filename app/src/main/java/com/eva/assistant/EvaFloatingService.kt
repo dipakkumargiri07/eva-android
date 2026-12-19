@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.graphics.PixelFormat
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
