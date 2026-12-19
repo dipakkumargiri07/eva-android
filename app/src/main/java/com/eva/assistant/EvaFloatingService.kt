@@ -365,6 +365,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
 
     @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")
+    @Suppress("DEPRECATION")
     private fun getLiveLocationText(): String {
         val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -410,6 +411,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
         return partial
     }
 
+    @Suppress("DEPRECATION")
     @Suppress("DEPRECATION")
     private fun sendSmsDirect(target: String, msg: String): String {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
@@ -603,7 +605,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
 
     private fun respond(text: String) {
         updateTranscript("Eva: $text")
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "eva_reply")
+        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "eva_reply")
     }
 
     override fun onDestroy() {
