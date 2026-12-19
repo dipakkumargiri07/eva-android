@@ -12,7 +12,11 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
-import android.widget.*
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -23,6 +27,7 @@ class MainActivity : AppCompatActivity() {
     private val prefsName = "EvaPrefs"
     private val keyPref = "gemini_api_key"
     private val showTranscriptPref = "show_transcript"
+
     private lateinit var permStatusTv: TextView
     private lateinit var apiStatusTv: TextView
 
@@ -54,7 +59,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.parseColor("#38BDF8"))
         })
         titleCol.addView(TextView(this).apply {
-            text = "QUANTUM CORE ASSISTANT • V3.2 HINGLISH"
+            text = "QUANTUM CORE ASSISTANT • V3.3 HINGLISH"
             textSize = 10f
             letterSpacing = 0.08f
             setTextColor(Color.parseColor("#94A3B8"))
@@ -107,7 +112,8 @@ class MainActivity : AppCompatActivity() {
         val isTxOn = prefs.getBoolean(showTranscriptPref, true)
         panel.addView(makeActionBtn(
             if (isTxOn) "TRANSCRIPT BOX: ON (TAP TO HIDE)" else "TRANSCRIPT BOX: OFF (TAP TO SHOW)",
-            "#0D1B30", "#38BDF8"
+            "#0D1B30",
+            "#38BDF8"
         ) {
             val next = !prefs.getBoolean(showTranscriptPref, true)
             prefs.edit().putBoolean(showTranscriptPref, next).apply()
@@ -258,7 +264,9 @@ class MainActivity : AppCompatActivity() {
             Manifest.permission.READ_CONTACTS,
             Manifest.permission.SEND_SMS
         )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) perms.add(Manifest.permission.POST_NOTIFICATIONS)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            perms.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
         val missing = perms.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) {
             ActivityCompat.requestPermissions(this, missing.toTypedArray(), 101)
