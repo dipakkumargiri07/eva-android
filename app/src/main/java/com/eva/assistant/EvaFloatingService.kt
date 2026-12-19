@@ -26,8 +26,6 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
@@ -42,16 +40,13 @@ import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
 
     private lateinit var windowManager: WindowManager
     private lateinit var overlayView: View
     private lateinit var orbView: SiriOrbView
-    private lateinit var bubbleLayout: LinearLayout
-    private lateinit var tvStatus: TextView
-    private lateinit var tvSubtitle: TextView
-    private lateinit var dotIndicator: View
 
     private var speechRecognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
@@ -59,8 +54,11 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
 
     private var isListening = false
     private var isSpeaking = false
+    private var isPaused = false // true = Standby mode (only listens for "Hey Eva" / "Hello Eva" / "Eva")
+
     private val prefsName = "EvaPrefs"
     private val keyPref = "gemini_api_key"
+    private val conversationHistory = mutableListOf<JSONObject>()
 
     private lateinit var params: WindowManager.LayoutParams
 
@@ -90,7 +88,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
 
         val notification: Notification = NotificationCompat.Builder(this, channelId)
             .setContentTitle("Eva Floating Assistant Active")
-            .setContentText("Eva is listening hands-free in background")
+            .setContentText("Say 'Hey Eva' anytime to wake up")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .build()
 
@@ -101,10 +99,6 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
     private fun setupOverlayView() {
         overlayView = LayoutInflater.from(this).inflate(R.layout.floating_eva_overlay, null)
         orbView = overlayView.findViewById(R.id.floatingOrb)
-        bubbleLayout = overlayView.findViewById(R.id.bubbleLayout)
-        tvStatus = overlayView.findViewById(R.id.tvStatus)
-        tvSubtitle = overlayView.findViewById(R.id.tvSubtitle)
-        dotIndicator = overlayView.findViewById(R.id.dotIndicator)
 
         val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -121,13 +115,12 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.END
-            x = 20
+            x = 16
             y = 500
         }
 
         windowManager.addView(overlayView, params)
 
-        // Dragging & Tapping logic
         var initialX = 0
         var initialY = 0
         var initialTouchX = 0f
@@ -147,7 +140,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.rawX - initialTouchX).toInt()
                     val dy = (event.rawY - initialTouchY).toInt()
-                    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+                    if (abs(dx) > 10 || abs(dy) > 10) {
                         isMoving = true
                     }
                     params.x = initialX - dx
@@ -157,12 +150,13 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (!isMoving) {
-                        // Tapped: Toggle manual listen / stop speaking
                         if (isSpeaking) {
                             tts?.stop()
                             isSpeaking = false
+                            isPaused = false
                             startListening()
                         } else {
+                            isPaused = false
                             startListening()
                         }
                     }
@@ -179,20 +173,15 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
                     isSpeaking = true
-                    handler.post {
-                        orbView.setState(SiriOrbView.State.SPEAKING)
-                        tvStatus.text = "EVA • SPEAKING"
-                        dotIndicator.setBackgroundResource(R.drawable.circle_dot_cyan)
-                        bubbleLayout.visibility = View.VISIBLE
-                    }
+                    handler.post { orbView.setState(SiriOrbView.State.SPEAKING) }
                 }
 
                 override fun onDone(utteranceId: String?) {
                     isSpeaking = false
                     handler.post {
                         orbView.setState(SiriOrbView.State.IDLE)
-                        handler.postDelayed({ bubbleLayout.visibility = View.GONE }, 3000)
-                        handler.postDelayed({ startListening() }, 500)
+                        val delay = if (isPaused) 1200L else 450L
+                        handler.postDelayed({ startListening() }, delay)
                     }
                 }
 
@@ -200,7 +189,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
                 override fun onError(utteranceId: String?) {
                     isSpeaking = false
                     handler.post {
-                        handler.postDelayed({ startListening() }, 500)
+                        handler.postDelayed({ startListening() }, 800)
                     }
                 }
             })
@@ -212,44 +201,68 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
         speechRecognizer?.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {
                 isListening = true
-                orbView.setState(SiriOrbView.State.LISTENING)
-                tvStatus.text = "EVA • LISTENING"
-                bubbleLayout.visibility = View.VISIBLE
+                if (!isPaused) {
+                    orbView.setState(SiriOrbView.State.LISTENING)
+                } else {
+                    orbView.setState(SiriOrbView.State.IDLE)
+                }
             }
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {
-                orbView.setRms(rmsdB)
+                if (!isPaused) {
+                    orbView.setRms(rmsdB)
+                }
             }
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {
                 isListening = false
-                orbView.setState(SiriOrbView.State.THINKING)
-                tvStatus.text = "EVA • THINKING"
+                if (!isPaused) {
+                    orbView.setState(SiriOrbView.State.THINKING)
+                }
             }
             override fun onError(error: Int) {
                 isListening = false
                 if (!isSpeaking) {
                     orbView.setState(SiriOrbView.State.IDLE)
-                    handler.postDelayed({ startListening() }, 800)
+                    val retryDelay = if (isPaused) 1500L else 900L
+                    handler.postDelayed({ startListening() }, retryDelay)
                 }
             }
             override fun onResults(results: Bundle?) {
                 isListening = false
                 val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 val userText = matches?.firstOrNull()?.trim() ?: ""
-                if (userText.isNotEmpty()) {
-                    tvSubtitle.text = userText
-                    processCommand(userText)
+
+                if (userText.isEmpty()) {
+                    val delay = if (isPaused) 1200L else 600L
+                    handler.postDelayed({ startListening() }, delay)
+                    return
+                }
+
+                if (isPaused) {
+                    val lower = userText.lowercase(Locale.getDefault())
+                    if (lower.contains("hey eva") || lower.contains("hello eva") || lower.contains("eva")) {
+                        isPaused = false
+                        orbView.setState(SiriOrbView.State.LISTENING)
+                        val remaining = lower
+                            .replace("hey eva", "")
+                            .replace("hello eva", "")
+                            .replace("eva", "")
+                            .trim()
+                        if (remaining.isEmpty()) {
+                            respond("Haan Boss, boliye.")
+                        } else {
+                            processCommand(remaining)
+                        }
+                    } else {
+                        // Stay in standby silently
+                        handler.postDelayed({ startListening() }, 1200)
+                    }
                 } else {
-                    handler.postDelayed({ startListening() }, 600)
+                    processCommand(userText)
                 }
             }
-            override fun onPartialResults(partialResults: Bundle?) {
-                val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!partial.isNullOrEmpty()) {
-                    tvSubtitle.text = partial
-                }
-            }
+            override fun onPartialResults(partialResults: Bundle?) {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
     }
@@ -270,10 +283,33 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
         } catch (_: Exception) {}
     }
 
+    private fun goToHomeScreen() {
+        val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_HOME)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        startActivity(homeIntent)
+    }
+
     private fun processCommand(userText: String) {
         val cmd = userText.lowercase(Locale.getDefault())
 
-        // 1. Local Battery Check
+        // 1. Pause / Standby Mode
+        if (cmd.contains("stop listening") || cmd == "stop" || cmd.contains("chup raho") || cmd.contains("so jao")) {
+            isPaused = true
+            orbView.setState(SiriOrbView.State.IDLE)
+            respond("Okay Boss, main standby par hoon. Jab zaroorat ho Hey Eva bol dijiyega.")
+            return
+        }
+
+        // 2. Go Home / Close App fallback
+        if (cmd.contains("home screen") || cmd.contains("home par jao") || cmd.contains("band karo") || cmd.contains("close app")) {
+            goToHomeScreen()
+            respond("Boss, home screen par aa gaye hain.")
+            return
+        }
+
+        // 3. Battery Check
         if (cmd.contains("battery") || cmd.contains("charge")) {
             val bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
             val pct = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
@@ -281,47 +317,62 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             return
         }
 
-        // 2. Local Time & Date
+        // 4. Time & Date
         if (cmd.contains("time") || cmd.contains("samay") || cmd.contains("date")) {
             val timeStr = SimpleDateFormat("hh:mm a, dd MMM yyyy", Locale.getDefault()).format(Date())
             respond("Boss, abhi $timeStr ho raha hai.")
             return
         }
 
-        // 3. Open Apps
-        if (cmd.contains("open ") || cmd.contains("kholo")) {
-            val apps = mapOf(
-                "youtube" to "com.google.android.youtube",
-                "whatsapp" to "com.whatsapp",
-                "chrome" to "com.android.chrome"
-            )
-            for ((name, pkg) in apps) {
-                if (cmd.contains(name)) {
-                    val launchIntent = packageManager.getLaunchIntentForPackage(pkg)
-                    if (launchIntent != null) {
-                        startActivity(launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        respond("Boss, $name open kar diya hai.")
-                    } else {
-                        respond("Sorry Boss, $name nahi mila.")
-                    }
-                    return
+        // 5. Intelligent Gemini Brain
+        askGemini(userText)
+    }
+
+    private fun launchAppDynamically(targetName: String): Boolean {
+        val cleanTarget = targetName.lowercase(Locale.getDefault()).trim()
+        val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+        }
+        val apps = packageManager.queryIntentActivities(mainIntent, 0)
+
+        for (info in apps) {
+            val label = info.loadLabel(packageManager).toString().lowercase(Locale.getDefault())
+            if (label == cleanTarget) {
+                val intent = packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)
+                if (intent != null) {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(intent)
+                    return true
                 }
             }
         }
 
-        // 4. Ask Gemini AI
-        askGemini(userText)
+        for (info in apps) {
+            val label = info.loadLabel(packageManager).toString().lowercase(Locale.getDefault())
+            val pkg = info.activityInfo.packageName.lowercase(Locale.getDefault())
+            if (label.contains(cleanTarget) || pkg.contains(cleanTarget)) {
+                val intent = packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)
+                if (intent != null) {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(intent)
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     private fun askGemini(prompt: String) {
         val apiKey = getSharedPreferences(prefsName, Context.MODE_PRIVATE).getString(keyPref, "") ?: ""
         if (apiKey.isEmpty()) {
-            respond("Boss, pehle API Key save kijiye.")
+            respond("Boss, pehle Eva app mein apni Gemini API Key save kijiye.")
             return
         }
 
+        orbView.setState(SiriOrbView.State.THINKING)
+
         CoroutineScope(Dispatchers.IO).launch {
-            val reply = try {
+            val rawReply = try {
                 val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$apiKey")
                 val conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
@@ -331,10 +382,32 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
                     readTimeout = 12000
                 }
 
-                val sysPrompt = "You are Eva, a smart, polite, futuristic personal AI assistant on a Samsung phone. Always call the user Boss. Understand Hindi, English, and Hinglish. Keep replies short (1-2 sentences) for smooth voice output. No markdown symbols."
+                val sysPrompt = """
+                    You are Eva, a smart, futuristic personal AI assistant on an Android phone. Always address the user as "Boss".
+                    Understand Hindi, English, and Hinglish naturally.
+                    Respond ONLY with a valid JSON object (no markdown, no extra text):
+                    - If Boss wants to open an app: {"action":"open_app","app_name":"exact app name like WhatsApp, Instagram, YouTube, Settings, Gmail, Chrome, Exness, MetaTrader 5","reply":"short confirmation in Boss's language"}
+                    - If Boss wants to close an app or go to home screen: {"action":"go_home","reply":"short confirmation that we are back on home screen"}
+                    - If Boss wants you to pause/stop listening: {"action":"stop_listening","reply":"short standby confirmation"}
+                    - For normal chat/questions: {"action":"chat","reply":"short natural 1-2 sentence reply in Boss's language"}
+                """.trimIndent()
+
+                conversationHistory.add(
+                    JSONObject().apply {
+                        put("role", "user")
+                        put("parts", JSONArray().put(JSONObject().put("text", prompt)))
+                    }
+                )
+                if (conversationHistory.size > 10) {
+                    conversationHistory.removeAt(0)
+                }
+
+                val contentsArr = JSONArray()
+                conversationHistory.forEach { contentsArr.put(it) }
+
                 val body = JSONObject().apply {
                     put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sysPrompt))))
-                    put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+                    put("contents", contentsArr)
                 }
 
                 OutputStreamWriter(conn.outputStream).use { it.write(body.toString()) }
@@ -342,7 +415,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
                 val responseText = if (conn.responseCode in 200..299) {
                     conn.inputStream.bufferedReader().readText()
                 } else {
-                    conn.errorStream?.bufferedReader()?.readText() ?: "HTTP Error ${conn.responseCode}"
+                    conn.errorStream?.bufferedReader()?.readText() ?: ""
                 }
 
                 val json = JSONObject(responseText)
@@ -353,23 +426,68 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
                         .getJSONArray("parts")
                         .getJSONObject(0)
                         .getString("text")
-                        .replace(Regex("[*_#`~]"), "")
                         .trim()
-                } else {
-                    "Sorry Boss, AI error aaya."
-                }
+                } else ""
             } catch (e: Exception) {
-                "Sorry Boss, internet issue hai."
+                ""
             }
 
             withContext(Dispatchers.Main) {
-                respond(reply)
+                handleStructuredReply(rawReply)
             }
         }
     }
 
+    private fun handleStructuredReply(rawReply: String) {
+        if (rawReply.isEmpty()) {
+            respond("Sorry Boss, internet ya API connection mein dikkat hai.")
+            return
+        }
+
+        val cleaned = rawReply
+            .removePrefix("```json")
+            .removePrefix("```")
+            .removeSuffix("```")
+            .trim()
+
+        try {
+            val obj = JSONObject(cleaned)
+            val action = obj.optString("action", "chat")
+            val reply = obj.optString("reply", "Haan Boss.")
+
+            conversationHistory.add(
+                JSONObject().apply {
+                    put("role", "model")
+                    put("parts", JSONArray().put(JSONObject().put("text", reply)))
+                }
+            )
+
+            when (action) {
+                "open_app" -> {
+                    val appName = obj.optString("app_name", "")
+                    if (appName.isNotEmpty() && launchAppDynamically(appName)) {
+                        respond(reply)
+                    } else {
+                        respond("Sorry Boss, $appName aapke phone mein nahi mila.")
+                    }
+                }
+                "go_home" -> {
+                    goToHomeScreen()
+                    respond(reply)
+                }
+                "stop_listening" -> {
+                    isPaused = true
+                    orbView.setState(SiriOrbView.State.IDLE)
+                    respond(reply)
+                }
+                else -> respond(reply)
+            }
+        } catch (e: Exception) {
+            respond(cleaned.replace(Regex("[*_#`~{}]"), ""))
+        }
+    }
+
     private fun respond(text: String) {
-        tvSubtitle.text = text
         tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "eva_reply")
     }
 
