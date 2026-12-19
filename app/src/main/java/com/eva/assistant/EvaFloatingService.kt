@@ -388,20 +388,20 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
     private fun findContactPhone(nameQuery: String): Pair<String, String>? {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return null
         val q = nameQuery.lowercase(Locale.getDefault()).trim()
-        val cur = contentResolver.query(
+        if (q.isEmpty()) return null
+        val cursor = contentResolver.query(
             ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
             arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
             null, null, null
         ) ?: return null
         var partial: Pair<String, String>? = null
-        val c: Cursor = cur
-        c.use {
-            val ni = it.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
-            val pi = it.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+        cursor.use { c ->
+            val ni = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+            val pi = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
             if (ni >= 0 && pi >= 0) {
-                while (it.moveToNext()) {
-                    val n = it.getString(ni) ?: ""
-                    val num = it.getString(pi) ?: ""
+                while (c.moveToNext()) {
+                    val n = c.getString(ni) ?: ""
+                    val num = c.getString(pi) ?: ""
                     if (n.lowercase(Locale.getDefault()) == q) return n to num
                     if (partial == null && n.lowercase(Locale.getDefault()).contains(q)) partial = n to num
                 }
