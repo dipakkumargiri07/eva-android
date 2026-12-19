@@ -1,20 +1,83 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout android:background="#0A0E17" android:layout_height="match_parent" android:layout_width="match_parent" android:orientation="vertical" android:padding="20dp" xmlns:android="http://schemas.android.com/apk/res/android">
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#05070E"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:padding="24dp">
 
-    <LinearLayout android:gravity="center_vertical" android:layout_height="wrap_content" android:layout_width="match_parent" android:orientation="horizontal" android:paddingBottom="12dp">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-        <TextView android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:letterSpacing="0.2" android:text="EVA" android:textColor="#00E5FF" android:textSize="26sp" android:textStyle="bold"/>
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:letterSpacing="0.25"
+            android:text="EVA ASSISTANT"
+            android:textColor="#00E5FF"
+            android:textSize="20sp"
+            android:textStyle="bold" />
 
-        <Button android:backgroundTint="#1A2332" android:id="@+id/btnApiKey" android:layout_height="wrap_content" android:layout_width="wrap_content" android:text="API Key" android:textColor="#00E5FF" android:textSize="12sp"/>
+        <Button
+            android:id="@+id/btnApiKey"
+            android:layout_width="wrap_content"
+            android:layout_height="38dp"
+            android:backgroundTint="#131B2E"
+            android:text="API KEY"
+            android:textColor="#94A3B8"
+            android:textSize="11sp" />
     </LinearLayout>
 
-    <ScrollView android:background="#111827" android:id="@+id/scrollView" android:layout_height="0dp" android:layout_weight="1" android:layout_width="match_parent" android:padding="16dp">
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
 
-        <TextView android:id="@+id/tvChat" android:layout_height="wrap_content" android:layout_width="match_parent" android:lineSpacingExtra="6dp" android:text="Eva: Hello Boss! Tap the mic button to talk.\n" android:textColor="#E2E8F0" android:textSize="16sp"/>
-    </ScrollView>
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="FLOATING MODE SETTINGS"
+        android:textColor="#00E5FF"
+        android:textSize="14sp"
+        android:letterSpacing="0.15"
+        android:textStyle="bold" />
 
-    <TextView android:gravity="center" android:id="@+id/tvStatus" android:layout_height="wrap_content" android:layout_width="match_parent" android:paddingBottom="8dp" android:paddingTop="12dp" android:text="Ready" android:textColor="#94A3B8" android:textSize="14sp"/>
+    <TextView
+        android:id="@+id/tvStatus"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center"
+        android:text="Enable floating orb to use Eva on top of any app, hands-free."
+        android:textColor="#94A3B8"
+        android:textSize="14sp" />
 
-    <Button android:backgroundTint="#00E5FF" android:id="@+id/btnMic" android:layout_height="64dp" android:layout_width="match_parent" android:text="TAP TO SPEAK" android:textColor="#0A0E17" android:textSize="18sp" android:textStyle="bold"/>
+    <Button
+        android:id="@+id/btnMic"
+        android:layout_width="match_parent"
+        android:layout_height="58dp"
+        android:layout_marginTop="24dp"
+        android:backgroundTint="#00E5FF"
+        android:text="ACTIVATE FLOATING ORB"
+        android:textColor="#05070E"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Eva floats on top • Always listening • Voice responsive"
+        android:textColor="#64748B"
+        android:textSize="12sp" />
 
 </LinearLayout>
