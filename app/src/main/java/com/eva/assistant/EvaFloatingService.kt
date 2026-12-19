@@ -7,6 +7,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
+import android.database.Cursor
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -331,8 +332,8 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 550L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 450L)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 550L)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 450L)
         }
         try { speechRecognizer?.startListening(intent) } catch (_: Exception) {}
     }
@@ -393,14 +394,17 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             null, null, null
         ) ?: return null
         var partial: Pair<String, String>? = null
-        cur.use {
+        val c: Cursor = cur
+        c.use {
             val ni = it.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
             val pi = it.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
-            while (it.moveToNext()) {
-                val n = it.getString(ni) ?: ""
-                val p = it.getString(pi) ?: ""
-                if (n.lowercase(Locale.getDefault()) == q) return n to p
-                if (partial == null && n.lowercase(Locale.getDefault()).contains(q)) partial = n to p
+            if (ni >= 0 && pi >= 0) {
+                while (it.moveToNext()) {
+                    val n = it.getString(ni) ?: ""
+                    val num = it.getString(pi) ?: ""
+                    if (n.lowercase(Locale.getDefault()) == q) return n to num
+                    if (partial == null && n.lowercase(Locale.getDefault()).contains(q)) partial = n to num
+                }
             }
         }
         return partial
