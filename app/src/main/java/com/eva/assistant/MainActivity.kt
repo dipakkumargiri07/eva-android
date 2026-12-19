@@ -4,14 +4,15 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.Button
-import android.widget.EditText
-import android.widget.TextView
-import android.widget.Toast
+import android.view.Gravity
+import android.widget.*
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -19,92 +20,251 @@ import androidx.core.content.ContextCompat
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var btnToggleOverlay: Button
-    private lateinit var btnApiKey: Button
-    private lateinit var tvStatus: TextView
-
     private val prefsName = "EvaPrefs"
     private val keyPref = "gemini_api_key"
+    private lateinit var permStatusTv: TextView
+    private lateinit var apiStatusTv: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
 
-        btnToggleOverlay = findViewById(R.id.btnMic)
-        btnApiKey = findViewById(R.id.btnApiKey)
-        tvStatus = findViewById(R.id.tvStatus)
+        val dp = resources.displayMetrics.density
+        fun Int.dp() = (this * dp).toInt()
 
-        btnToggleOverlay.text = "START FLOATING ASSISTANT"
-        tvStatus.text = "Status: Idle (Tap to activate)"
-
-        btnToggleOverlay.setOnClickListener {
-            checkPermissionsAndToggleService()
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#050A14"))
+            setPadding(16.dp(), 28.dp(), 16.dp(), 24.dp())
         }
 
-        btnApiKey.setOnClickListener { showApiKeyDialog() }
-
-        if (getApiKey().isEmpty()) {
-            showApiKeyDialog()
+        // 1. Top Header
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(4.dp(), 0, 4.dp(), 12.dp())
         }
-    }
+        val titleCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        titleCol.addView(TextView(this).apply {
+            text = "EVA AI"
+            textSize = 22f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#38BDF8"))
+        })
+        titleCol.addView(TextView(this).apply {
+            text = "QUANTUM CORE ASSISTANT • V3.1"
+            textSize = 10f
+            letterSpacing = 0.08f
+            setTextColor(Color.parseColor("#94A3B8"))
+        })
+        val badge = TextView(this).apply {
+            text = "ONLINE • READY"
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#22C55E"))
+            setPadding(10.dp(), 5.dp(), 10.dp(), 5.dp())
+            background = pillBg("#06281E", "#22C55E", 10f)
+        }
+        header.addView(titleCol)
+        header.addView(badge)
+        root.addView(header)
 
-    private fun checkPermissionsAndToggleService() {
-        // 1. Audio Recording Permission
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 101)
-            return
+        // 2. Quantum Core HUD + Audio Spectrum
+        root.addView(QuantumHudView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 220.dp())
+        })
+        root.addView(TextView(this).apply {
+            text = "AUDIO SPECTRUM DETECTOR • STANDBY"
+            textSize = 10f
+            letterSpacing = 0.1f
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#64748B"))
+            setPadding(0, 4.dp(), 0, 14.dp())
+        })
+
+        // 3. Main Control Panel Card
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(14.dp(), 14.dp(), 14.dp(), 14.dp())
+            background = pillBg("#091224", "#1E3A5F", 16f)
         }
 
-        // 2. Notification Permission (Android 13+)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED
-            ) {
-                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 102)
-                return
+        permStatusTv = TextView(this).apply {
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#CBD5E1"))
+            setPadding(0, 0, 0, 12.dp())
+        }
+        panel.addView(permStatusTv)
+
+        panel.addView(makeActionBtn("START FLOATING EVA", "#0A2E42", "#00E5FF") { startEva() })
+        panel.addView(makeActionBtn("STOP FLOATING EVA", "#1E1230", "#EF4444") {
+            stopService(Intent(this, EvaFloatingService::class.java))
+            Toast.makeText(this, "Eva Stopped", Toast.LENGTH_SHORT).show()
+        })
+
+        // API Gateway Config Card
+        val apiCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(14.dp(), 12.dp(), 14.dp(), 12.dp())
+            background = pillBg("#0D1B30", "#334155", 12f)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = 10.dp()
+            }
+            setOnClickListener { showApiKeyDialog() }
+        }
+        apiCard.addView(TextView(this).apply {
+            text = "API GATEWAY CONFIG"
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+        })
+        apiStatusTv = TextView(this).apply {
+            textSize = 11f
+            setTextColor(Color.parseColor("#94A3B8"))
+            setPadding(0, 3.dp(), 0, 0)
+        }
+        apiCard.addView(apiStatusTv)
+        panel.addView(apiCard)
+        root.addView(panel)
+
+        // 4. Command Protocols Grid (3x2)
+        val protoPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(12.dp(), 12.dp(), 12.dp(), 12.dp())
+            background = pillBg("#091224", "#1E3A5F", 16f)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = 14.dp()
             }
         }
+        protoPanel.addView(TextView(this).apply {
+            text = "COMMAND PROTOCOLS"
+            textSize = 11f
+            letterSpacing = 0.08f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#38BDF8"))
+            setPadding(4.dp(), 0, 0, 10.dp())
+        })
 
-        // 3. Draw Over Other Apps Permission
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, "Please enable 'Appear on top' permission for Eva", Toast.LENGTH_LONG).show()
-            val intent = Intent(
-                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.parse("package:$packageName")
-            )
-            startActivityForResult(intent, 201)
-            return
+        val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row1.addView(makeProtoTile("Flashlight\nControl", "Say: Torch jalao"))
+        row1.addView(makeProtoTile("Camera &\nDirect Call", "Say: Camera kholo"))
+        row1.addView(makeProtoTile("YouTube &\nGoogle", "Say: YouTube par..."))
+        protoPanel.addView(row1)
+
+        val row2 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = 8.dp()
+            }
         }
+        row2.addView(makeProtoTile("Navigation\nMaps", "Say: ...ka rasta"))
+        row2.addView(makeProtoTile("Chrono\nAlarm", "Say: Alarm lagao"))
+        row2.addView(makeProtoTile("Audio\nMaster", "Say: Volume full"))
+        protoPanel.addView(row2)
+        root.addView(protoPanel)
 
-        // 4. Start Floating Assistant Service
-        val serviceIntent = Intent(this, EvaFloatingService::class.java)
-        startService(serviceIntent)
-        tvStatus.text = "Eva Floating Assistant: ACTIVE"
-        btnToggleOverlay.text = "FLOATING MODE ACTIVE"
-        Toast.makeText(this, "Eva Floating Assistant started!", Toast.LENGTH_SHORT).show()
-        finish() // Return to Home Screen
+        // 5. Small Developer Credit Footer
+        root.addView(TextView(this).apply {
+            text = "Created by: Dipak  •  9340680264\nEmail: dipakkumargiri07@gmail.com"
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#64748B"))
+            setPadding(0, 18.dp(), 0, 8.dp())
+        })
+
+        setContentView(ScrollView(this).apply {
+            setBackgroundColor(Color.parseColor("#050A14"))
+            addView(root)
+        })
+        refreshStatus()
     }
 
-    private fun getApiKey(): String {
-        return getSharedPreferences(prefsName, Context.MODE_PRIVATE).getString(keyPref, "") ?: ""
+    override fun onResume() {
+        super.onResume()
+        refreshStatus()
+    }
+
+    private fun pillBg(fill: String, stroke: String, radiusDp: Float): GradientDrawable {
+        val d = resources.displayMetrics.density
+        return GradientDrawable().apply {
+            setColor(Color.parseColor(fill))
+            setStroke((1.5f * d).toInt(), Color.parseColor(stroke))
+            cornerRadius = radiusDp * d
+        }
+    }
+
+    private fun makeActionBtn(label: String, fill: String, stroke: String, onClick: () -> Unit): TextView {
+        val d = resources.displayMetrics.density
+        return TextView(this).apply {
+            text = label
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(0, (14 * d).toInt(), 0, (14 * d).toInt())
+            background = pillBg(fill, stroke, 12f)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = (8 * d).toInt()
+            }
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun makeProtoTile(title: String, hint: String): TextView {
+        val d = resources.displayMetrics.density
+        return TextView(this).apply {
+            text = title
+            textSize = 11f
+            setTextColor(Color.parseColor("#E2E8F0"))
+            gravity = Gravity.CENTER
+            setPadding((6 * d).toInt(), (12 * d).toInt(), (6 * d).toInt(), (12 * d).toInt())
+            background = pillBg("#0D1B30", "#1E3A5F", 10f)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                setMargins((3 * d).toInt(), 0, (3 * d).toInt(), 0)
+            }
+            setOnClickListener { Toast.makeText(this@MainActivity, hint, Toast.LENGTH_SHORT).show() }
+        }
+    }
+
+    private fun refreshStatus() {
+        val ov = if (Settings.canDrawOverlays(this)) "ON" else "OFF"
+        val mic = if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) "ON" else "OFF"
+        permStatusTv.text = "SYSTEM PERMISSIONS: OVERLAY [$ov] • MIC [$mic]"
+        val hasKey = !getSharedPreferences(prefsName, Context.MODE_PRIVATE).getString(keyPref, "").isNullOrBlank()
+        apiStatusTv.text = "Provider: Gemini 3.5 Flash  |  Status: ${if (hasKey) "Active (Tap to edit)" else "Key Missing (Tap to set)"}"
+    }
+
+    private fun startEva() {
+        if (!Settings.canDrawOverlays(this)) {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            return
+        }
+        val perms = mutableListOf(Manifest.permission.RECORD_AUDIO)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) perms.add(Manifest.permission.POST_NOTIFICATIONS)
+        val missing = perms.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, missing.toTypedArray(), 101)
+            return
+        }
+        ContextCompat.startForegroundService(this, Intent(this, EvaFloatingService::class.java))
+        Toast.makeText(this, "Eva Quantum Core Active!", Toast.LENGTH_SHORT).show()
     }
 
     private fun showApiKeyDialog() {
-        val input = EditText(this).apply {
-            hint = "Paste Gemini API Key here"
-            setText(getApiKey())
+        val prefs = getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+        val et = EditText(this).apply {
+            hint = "Paste Gemini API Key"
+            setText(prefs.getString(keyPref, ""))
         }
         AlertDialog.Builder(this)
             .setTitle("Gemini API Key")
-            .setView(input)
+            .setView(et)
             .setPositiveButton("Save") { _, _ ->
-                getSharedPreferences(prefsName, Context.MODE_PRIVATE)
-                    .edit()
-                    .putString(keyPref, input.text.toString().trim())
-                    .apply()
-                Toast.makeText(this, "API Key Saved!", Toast.LENGTH_SHORT).show()
+                prefs.edit().putString(keyPref, et.text.toString().trim()).apply()
+                refreshStatus()
             }
             .setNegativeButton("Cancel", null)
             .show()
