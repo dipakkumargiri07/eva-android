@@ -419,7 +419,8 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
         val resolved = if (digits.length >= 10) target to digits else findContactPhone(target)
             ?: return "Contact '$target' nahi mila Boss."
         return try {
-            val sm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) getSystemService(SmsManager::class.java) else SmsManager.getDefault()
+            @Suppress("DEPRECATION")
+            val sm = SmsManager.getDefault()
             sm.sendTextMessage(resolved.second, null, msg, null, null)
             "${resolved.first} ko SMS bhej diya Boss."
         } catch (_: Exception) { "SMS bhejne mein dikkat aayi Boss." }
