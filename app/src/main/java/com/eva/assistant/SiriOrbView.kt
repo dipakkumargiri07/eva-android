@@ -17,18 +17,34 @@ class SiriOrbView @JvmOverloads constructor(
 
     private var state = State.IDLE
     private var phase = 0f
+    private var ringRotation = 0f
+    private var rippleProgress = 0f
     private var currentAmp = 0f
     private var targetAmp = 0f
 
-    private val paint1 = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val paint2 = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val paint3 = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val blobPaint1 = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val blobPaint2 = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val blobPaint3 = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val blobPaint4 = Paint(Paint.ANTI_ALIAS_FLAG)
     private val corePaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+
+    private val ripplePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+    }
+
+    private val ringRect = RectF()
+
     init {
-        paint1.xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD)
-        paint2.xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD)
-        paint3.xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD)
+        val addMode = PorterDuffXfermode(PorterDuff.Mode.ADD)
+        blobPaint1.xfermode = addMode
+        blobPaint2.xfermode = addMode
+        blobPaint3.xfermode = addMode
+        blobPaint4.xfermode = addMode
         setLayerType(LAYER_TYPE_SOFTWARE, null)
     }
 
@@ -39,7 +55,7 @@ class SiriOrbView @JvmOverloads constructor(
 
     fun setRms(rmsDb: Float) {
         if (state == State.LISTENING) {
-            val normalized = ((rmsDb + 2f) / 12f).coerceIn(0f, 1.2f)
+            val normalized = ((rmsDb + 2f) / 10f).coerceIn(0f, 1.35f)
             targetAmp = normalized
         }
     }
@@ -48,66 +64,92 @@ class SiriOrbView @JvmOverloads constructor(
         super.onDraw(canvas)
         val cx = width / 2f
         val cy = height / 2f
-        val baseRadius = (minOf(width, height) / 2.8f)
+        val minDim = minOf(width, height).toFloat()
+        val baseRadius = minDim / 3.2f
 
-        val speed = when (state) {
-            State.IDLE -> 0.03f
+        val phaseSpeed = when (state) {
+            State.IDLE -> 0.025f
             State.LISTENING -> 0.08f
-            State.THINKING -> 0.15f
+            State.THINKING -> 0.16f
             State.SPEAKING -> 0.11f
         }
-        phase += speed
-
-        if (state == State.SPEAKING) {
-            targetAmp = 0.4f + 0.3f * sin(phase * 2.2f)
-        } else if (state == State.THINKING) {
-            targetAmp = 0.35f
-        } else if (state == State.IDLE) {
-            targetAmp = 0.07f * sin(phase)
+        val rotSpeed = when (state) {
+            State.IDLE -> 0.8f
+            State.LISTENING -> 2.5f
+            State.THINKING -> 6.5f
+            State.SPEAKING -> 3.5f
         }
 
-        currentAmp += (targetAmp - currentAmp) * 0.18f
-        val dynamicR = baseRadius * (1f + currentAmp * 0.35f)
-        val offset = baseRadius * (0.12f + currentAmp * 0.12f)
+        phase += phaseSpeed
+        ringRotation = (ringRotation + rotSpeed) % 360f
 
-        // Cyan Blob
-        val x1 = cx + cos(phase) * offset
-        val y1 = cy + sin(phase) * offset
-        paint1.shader = RadialGradient(
-            x1, y1, dynamicR * 1.15f,
-            intArrayOf(Color.argb(210, 0, 229, 255), Color.TRANSPARENT),
-            null, Shader.TileMode.CLAMP
+        when (state) {
+            State.IDLE -> targetAmp = 0.08f + 0.06f * sin(phase)
+            State.THINKING -> targetAmp = 0.35f + 0.12f * sin(phase * 1.8f)
+            State.SPEAKING -> targetAmp = 0.45f + 0.38f * sin(phase * 2.6f) * cos(phase * 1.1f)
+            State.LISTENING -> {}
+        }
+
+        currentAmp += (targetAmp - currentAmp) * 0.2f
+        val dynamicR = baseRadius * (1f + currentAmp * 0.32f)
+        val orbitOffset = baseRadius * (0.14f + currentAmp * 0.14f)
+
+        if (state == State.LISTENING || state == State.SPEAKING) {
+            rippleProgress = (rippleProgress + 0.025f) % 1f
+            drawRipple(canvas, cx, cy, dynamicR, rippleProgress)
+            drawRipple(canvas, cx, cy, dynamicR, (rippleProgress + 0.5f) % 1f)
+        }
+
+        drawPlasmaBlob(canvas, blobPaint1, cx + cos(phase) * orbitOffset, cy + sin(phase) * orbitOffset, dynamicR * 1.18f, Color.argb(215, 0, 229, 255))
+        drawPlasmaBlob(canvas, blobPaint2, cx + cos(phase * 1.15f + 2.09f) * orbitOffset, cy + sin(phase * 1.15f + 2.09f) * orbitOffset, dynamicR * 1.15f, Color.argb(205, 195, 0, 255))
+        drawPlasmaBlob(canvas, blobPaint3, cx + cos(phase * 0.85f + 4.18f) * orbitOffset, cy + sin(phase * 0.85f + 4.18f) * orbitOffset, dynamicR * 1.12f, Color.argb(205, 0, 102, 255))
+        drawPlasmaBlob(canvas, blobPaint4, cx + sin(phase * 1.3f) * (orbitOffset * 0.8f), cy + cos(phase * 1.3f) * (orbitOffset * 0.8f), dynamicR * 0.95f, Color.argb(170, 0, 255, 195))
+
+        val ringRadius = dynamicR * 0.92f
+        ringRect.set(cx - ringRadius, cy - ringRadius, cx + ringRadius, cy + ringRadius)
+        ringPaint.strokeWidth = (minDim * 0.032f).coerceAtLeast(2.5f)
+        ringPaint.shader = SweepGradient(
+            cx, cy,
+            intArrayOf(Color.TRANSPARENT, Color.argb(220, 0, 229, 255), Color.argb(230, 255, 255, 255), Color.argb(200, 180, 0, 255), Color.TRANSPARENT),
+            floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f)
         )
-        canvas.drawCircle(x1, y1, dynamicR * 1.15f, paint1)
 
-        // Purple/Magenta Blob
-        val x2 = cx + cos(phase + 2.1f) * offset
-        val y2 = cy + sin(phase + 2.1f) * offset
-        paint2.shader = RadialGradient(
-            x2, y2, dynamicR * 1.15f,
-            intArrayOf(Color.argb(200, 180, 0, 255), Color.TRANSPARENT),
-            null, Shader.TileMode.CLAMP
-        )
-        canvas.drawCircle(x2, y2, dynamicR * 1.15f, paint2)
+        canvas.save()
+        canvas.rotate(ringRotation, cx, cy)
+        canvas.drawArc(ringRect, 0f, 130f, false, ringPaint)
+        canvas.drawArc(ringRect, 180f, 110f, false, ringPaint)
+        canvas.restore()
 
-        // Electric Blue Blob
-        val x3 = cx + cos(phase + 4.2f) * offset
-        val y3 = cy + sin(phase + 4.2f) * offset
-        paint3.shader = RadialGradient(
-            x3, y3, dynamicR * 1.1f,
-            intArrayOf(Color.argb(200, 0, 110, 255), Color.TRANSPARENT),
-            null, Shader.TileMode.CLAMP
-        )
-        canvas.drawCircle(x3, y3, dynamicR * 1.1f, paint3)
+        val innerR = dynamicR * 0.72f
+        ringRect.set(cx - innerR, cy - innerR, cx + innerR, cy + innerR)
+        ringPaint.strokeWidth = (minDim * 0.02f).coerceAtLeast(1.8f)
+        canvas.save()
+        canvas.rotate(-ringRotation * 1.4f, cx, cy)
+        canvas.drawArc(ringRect, 45f, 150f, false, ringPaint)
+        canvas.restore()
 
-        // Bright Core
         corePaint.shader = RadialGradient(
-            cx, cy, dynamicR * 0.65f,
-            intArrayOf(Color.argb(230, 255, 255, 255), Color.argb(90, 0, 229, 255), Color.TRANSPARENT),
-            null, Shader.TileMode.CLAMP
+            cx, cy, dynamicR * 0.62f,
+            intArrayOf(Color.argb(245, 255, 255, 255), Color.argb(140, 0, 229, 255), Color.TRANSPARENT),
+            floatArrayOf(0f, 0.45f, 1f),
+            Shader.TileMode.CLAMP
         )
-        canvas.drawCircle(cx, cy, dynamicR * 0.65f, corePaint)
+        canvas.drawCircle(cx, cy, dynamicR * 0.62f, corePaint)
 
         postInvalidateOnAnimation()
+    }
+
+    private fun drawPlasmaBlob(canvas: Canvas, paint: Paint, x: Float, y: Float, radius: Float, centerColor: Int) {
+        paint.shader = RadialGradient(x, y, radius, intArrayOf(centerColor, Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
+        canvas.drawCircle(x, y, radius, paint)
+    }
+
+    private fun drawRipple(canvas: Canvas, cx: Float, cy: Float, baseR: Float, progress: Float) {
+        val maxExpand = baseR * 0.65f
+        val r = baseR * 0.9f + (maxExpand * progress)
+        val alpha = ((1f - progress) * 140).toInt().coerceIn(0, 255)
+        ripplePaint.color = if (state == State.SPEAKING) Color.argb(alpha, 195, 0, 255) else Color.argb(alpha, 0, 229, 255)
+        ripplePaint.strokeWidth = (3.5f * (1f - progress)).coerceAtLeast(1f)
+        canvas.drawCircle(cx, cy, r, ripplePaint)
     }
 }
