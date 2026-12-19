@@ -365,7 +365,6 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
 
     @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")
-    @Suppress("DEPRECATION")
     private fun getLiveLocationText(): String {
         val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -411,7 +410,6 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
         return partial
     }
 
-    @Suppress("DEPRECATION")
     @Suppress("DEPRECATION")
     private fun sendSmsDirect(target: String, msg: String): String {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
@@ -566,7 +564,8 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
                     startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); respond(reply)
                 }
                 "navigate" -> {
-                    val uri = Uri.parse("google.navigation:q=${URLEncoder.encode(obj.optString("destination", ""), "UTF-8")}")
+                    val dest = URLEncoder.encode(obj.optString("destination", ""), "UTF-8")
+                    val uri = Uri.parse("google.navigation:q=$dest")
                     startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); respond(reply)
                 }
                 "alarm" -> {
