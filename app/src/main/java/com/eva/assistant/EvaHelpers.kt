@@ -26,14 +26,16 @@ object EvaHelpers {
     fun applyBestNeuralVoice(tts: TextToSpeech?) {
         if (tts == null) return
         tts.language = Locale("en", "IN")
-        tts.setPitch(1.05f)
-        tts.setSpeechRate(1.08f)
+        tts.setPitch(1.12f)
+        tts.setSpeechRate(1.05f)
         try {
             val voices = tts.voices ?: return
-            val best = voices.firstOrNull { it.name.contains("en-in-x-ene-network", true) }
-                ?: voices.firstOrNull { it.name.contains("hi-in-x-hia-network", true) }
-                ?: voices.firstOrNull { it.locale.country.equals("IN", true) && it.name.contains("network", true) }
-                ?: voices.firstOrNull { it.locale.country.equals("IN", true) && !it.isNetworkConnectionRequired }
+            val preferred = listOf("en-in-x-ena-network", "en-in-x-enc-network", "en-in-x-end-network", "hi-in-x-hia-network", "hi-in-x-hid-network", "en-in-x-ena-local", "hi-in-x-hia-local")
+            val best = preferred.firstNotNullOfOrNull { target ->
+                voices.firstOrNull { it.name.equals(target, true) || it.name.contains(target, true) }
+            } ?: voices.firstOrNull {
+                it.locale.country.equals("IN", true) && !it.name.contains("ene", true) && !it.name.contains("end-male", true)
+            }
             if (best != null) tts.voice = best
         } catch (_: Exception) {}
     }

@@ -59,7 +59,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.parseColor("#38BDF8"))
         })
         titleCol.addView(TextView(this).apply {
-            text = "QUANTUM CORE ASSISTANT • V4.0 PRO"
+            text = "QUANTUM CORE ASSISTANT • V4.1 PRO"
             textSize = 10f
             letterSpacing = 0.08f
             setTextColor(Color.parseColor("#94A3B8"))

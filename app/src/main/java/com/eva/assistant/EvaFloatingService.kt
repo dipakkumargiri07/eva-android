@@ -421,7 +421,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
         if (cmd.contains("volume mute")) { adjustVolume("mute"); respond("Volume mute kar diya Boss."); return }
         if (cmd.contains("volume kam") || cmd.contains("volume down")) { adjustVolume("down"); respond("Volume kam kar diya Boss."); return }
         if (cmd.contains("volume zyada") || cmd.contains("volume up")) { adjustVolume("up"); respond("Volume badha diya Boss."); return }
-        if (cmd.contains("weather") || cmd.contains("mausam") || cmd.contains("temperature")) {
+        if (cmd.contains("weather") || cmd.contains("mausam") || cmd.contains("temperature") || cmd.contains("thand") || cmd.contains("garmi") || cmd.contains("baarish") || cmd.contains("tapman")) {
             CoroutineScope(Dispatchers.IO).launch {
                 val w = EvaHelpers.fetchWeatherSync(this@EvaFloatingService)
                 withContext(Dispatchers.Main) { respond(w) }
@@ -519,6 +519,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
                 - Call: {"action":"call","target":"number or contact name","reply":"Hinglish confirmation"}
                 - SMS: {"action":"sms","target":"number or contact name","message":"text","reply":"Hinglish confirmation"}
                 - WhatsApp: {"action":"whatsapp","target":"number or contact name","message":"text","reply":"Hinglish confirmation"}
+                - Weather: {"action":"weather","reply":"Mausam check kar rahi hoon Boss."}
                 - Chat: {"action":"chat","reply":"short natural Hinglish reply"}
             """.trimIndent()
 
@@ -527,7 +528,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             val contentsArr = JSONArray().apply { conversationHistory.forEach { put(it) } }
             val body = JSONObject()
                 .put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sysPrompt))))
-                .put("contents", contentsArr).toString()
+                .put("contents", contentsArr).put("generationConfig", JSONObject().put("responseMimeType", "application/json")).toString()
 
             var rawReply = ""
             for (model in listOf("gemini-3.5-flash-lite", "gemini-3.8-flash")) {
@@ -556,7 +557,9 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
     @SuppressLint("MissingPermission")
     private fun handleStructuredReply(rawReply: String) {
         if (rawReply.isEmpty()) { respond("Sorry Boss, network mein dikkat hai."); return }
-        val cleaned = rawReply.removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+        val raw = rawReply.removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+        val sIdx = raw.indexOf('{'); val eIdx = raw.lastIndexOf('}')
+        val cleaned = if (sIdx != -1 && eIdx > sIdx) raw.substring(sIdx, eIdx + 1) else raw
         try {
             val obj = JSONObject(cleaned)
             val action = obj.optString("action", "chat")
@@ -621,10 +624,19 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
                     if (!num.isNullOrBlank()) { EvaHelpers.openWhatsApp(this, num, msg); respond(reply) }
                     else respond("Contact '$target' nahi mila Boss.")
                 }
+                "weather" -> {
+                    CoroutineScope(Dispatchers.IO).launch {
+                        val w = EvaHelpers.fetchWeatherSync(this@EvaFloatingService)
+                        withContext(Dispatchers.Main) { respond(w) }
+                    }
+                }
                 else -> respond(reply)
             }
         } catch (_: Exception) {
-            respond(cleaned.replace(Regex("[*_#`~{}]"), ""))
+            val m = Regex(""""reply"\s*:\s*"([^"]+)"""").find(cleaned)?.groupValues?.getOrNull(1)
+            if (!m.isNullOrBlank()) respond(m)
+            else if (cleaned.contains("action", true) || cleaned.contains("query", true)) respond("Sorry Boss, ek baar phir boliye.")
+            else respond(cleaned.replace(Regex("[*_#`~{}\[\]"]"), ""))
         }
     }
 
