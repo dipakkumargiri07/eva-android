@@ -16,6 +16,20 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.pdf.PdfRenderer
+import android.util.Base64
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -59,7 +73,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.parseColor("#38BDF8"))
         })
         titleCol.addView(TextView(this).apply {
-            text = "QUANTUM CORE ASSISTANT • V4.5 QUANTUM PRO"
+            text = "QUANTUM CORE ASSISTANT • V4.6 QUANTUM PRO"
             textSize = 10f
             letterSpacing = 0.08f
             setTextColor(Color.parseColor("#94A3B8"))
@@ -121,6 +135,41 @@ class MainActivity : AppCompatActivity() {
             recreate()
         })
 
+        panel.addView(makeActionBtn("TO-DO & REMINDERS", "#1E293B", "#F59E0B") {
+            val txt = EvaTodoManager.getFormatted(this)
+            val tv = TextView(this).apply { text = txt; textSize = 13f; setPadding(40, 30, 40, 30); setTextIsSelectable(true) }
+            AlertDialog.Builder(this).setTitle("To-Do & Timed Reminders").setView(ScrollView(this).apply { addView(tv) })
+                .setNeutralButton("Clear All") { _, _ -> EvaTodoManager.clearAll(this); Toast.makeText(this, "To-Do cleared", Toast.LENGTH_SHORT).show() }
+                .setNegativeButton("Close", null).show()
+        })
+        panel.addView(makeActionBtn("ASK PDF / PHOTO (AI Q&A)", "#3B0764", "#C084FC") {
+            val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "image/*"))
+            }
+            startActivityForResult(pick, 9091)
+        })
+        panel.addView(makeActionBtn("SAVE HOME / OFFICE & TEMPLATES", "#0F292E", "#2DD4BF") {
+            val opts = arrayOf("Save Current GPS as Home", "Save Current GPS as Office", "Add Quick WhatsApp Template")
+            AlertDialog.Builder(this).setTitle("Smart Tools Setup").setItems(opts) { _, which ->
+                when (which) {
+                    0 -> Toast.makeText(this, EvaSmartTools.savePlace(this, "home"), Toast.LENGTH_LONG).show()
+                    1 -> Toast.makeText(this, EvaSmartTools.savePlace(this, "office"), Toast.LENGTH_LONG).show()
+                    2 -> {
+                        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(45, 25, 45, 10) }
+                        val etK = EditText(this).apply { hint = "Keyword (e.g. lunch, traffic)" }
+                        val etM = EditText(this).apply { hint = "WhatsApp Message" }
+                        box.addView(etK); box.addView(etM)
+                        AlertDialog.Builder(this).setTitle("New WhatsApp Template").setView(box)
+                            .setPositiveButton("Save") { _, _ ->
+                                EvaSmartTools.saveTemplate(this, etK.text.toString(), etM.text.toString())
+                                Toast.makeText(this, "Template Saved!", Toast.LENGTH_SHORT).show()
+                            }.setNegativeButton("Cancel", null).show()
+                    }
+                }
+            }.show()
+        })
         panel.addView(makeActionBtn("VIEW NOTES & MEETINGS", "#0B2922", "#22C55E") {
             val allText = EvaMeetingNotes.getFormattedAllText(this)
             val tv = TextView(this).apply { text = allText; textSize = 13f; setPadding(40, 30, 40, 30); setTextIsSelectable(true) }
@@ -339,5 +388,80 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 9091 && resultCode == RESULT_OK && data?.data != null) {
+            val uri = data.data!!
+            val etQ = EditText(this).apply { hint = "Kya poochna hai? (e.g. Important dates aur amount batao)" }
+            AlertDialog.Builder(this).setTitle("Ask Eva about this File").setView(etQ)
+                .setPositiveButton("Analyze") { _, _ ->
+                    val q = etQ.text.toString().ifBlank { "Is document ya photo ko summarize karo aur key points Hinglish mein batao." }
+                    analyzeDocumentUri(uri, q)
+                }.setNegativeButton("Cancel", null).show()
+        }
+    }
+
+    private fun analyzeDocumentUri(uri: Uri, question: String) {
+        val apiKey = getSharedPreferences("EvaPrefs", MODE_PRIVATE).getString("gemini_api_key", "") ?: ""
+        if (apiKey.isBlank()) { Toast.makeText(this, "Pehle Gemini API Key save karein", Toast.LENGTH_SHORT).show(); return }
+        Toast.makeText(this, "Eva file analyze kar rahi hai...", Toast.LENGTH_SHORT).show()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val mime = contentResolver.getType(uri) ?: ""
+                val bmp: Bitmap? = if (mime.contains("pdf")) {
+                    contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+                        PdfRenderer(pfd).use { renderer ->
+                            renderer.openPage(0).use { page ->
+                                val b = Bitmap.createBitmap(page.width * 2, page.height * 2, Bitmap.Config.ARGB_8888)
+                                page.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                b
+                            }
+                        }
+                    }
+                } else {
+                    contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                }
+                if (bmp == null) {
+                    withContext(Dispatchers.Main) { Toast.makeText(this@MainActivity, "File read nahi ho payi", Toast.LENGTH_SHORT).show() }
+                    return@launch
+                }
+                val scale = (1024f / bmp.width).coerceAtMost(1f)
+                val small = Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true)
+                bmp.recycle()
+                val baos = ByteArrayOutputStream()
+                small.compress(Bitmap.CompressFormat.JPEG, 80, baos)
+                small.recycle()
+                val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+
+                val parts = JSONArray()
+                    .put(JSONObject().put("text", "Answer Boss's question about this document/image clearly in Hinglish: $question"))
+                    .put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/jpeg").put("data", b64)))
+                val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts))).toString()
+                var ans = "Analyze nahi ho paya Boss."
+                for (model in listOf("gemini-3.5-flash-lite", "gemini-3.8-flash")) {
+                    val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); doOutput = true; connectTimeout = 10000; readTimeout = 15000
+                    }
+                    OutputStreamWriter(conn.outputStream).use { it.write(body) }
+                    if (conn.responseCode in 200..299) {
+                        ans = JSONObject(conn.inputStream.bufferedReader().readText())
+                            .optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
+                            ?.optJSONArray("parts")?.optJSONObject(0)?.optString("text", "")?.trim() ?: ans
+                        break
+                    }
+                }
+                withContext(Dispatchers.Main) {
+                    val tv = TextView(this@MainActivity).apply { text = ans; textSize = 14f; setPadding(40, 30, 40, 30); setTextIsSelectable(true) }
+                    AlertDialog.Builder(this@MainActivity).setTitle("Eva Document Analysis").setView(ScrollView(this@MainActivity).apply { addView(tv) })
+                        .setPositiveButton("Speak") { _, _ -> EvaSpeechBridge.onSpeak?.invoke(ans.replace(Regex("[*_#`~]"), "").take(350)) }
+                        .setNegativeButton("Close", null).show()
+                }
+            } catch (_: Exception) {
+                withContext(Dispatchers.Main) { Toast.makeText(this@MainActivity, "File analysis error", Toast.LENGTH_SHORT).show() }
+            }
+        }
     }
 }
