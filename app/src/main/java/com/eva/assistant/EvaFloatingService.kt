@@ -268,16 +268,6 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             }
             override fun onError(error: Int) {
                 isListening = false
-                if (isTranslatorMode) {
-                    val low = userText.lowercase(Locale.getDefault())
-                    if (low.contains("translate mode off") || low.contains("translate band") || low.contains("translator band")) {
-                        isTranslatorMode = false
-                        respond("Live translator mode band kar diya hai Boss.")
-                    } else {
-                        translateLiveWithGemini(userText)
-                    }
-                    return
-                }
                 if (isMeetingRecording) {
                     if (error == SpeechRecognizer.ERROR_AUDIO) { meetingAudioErrCount++; if (meetingAudioErrCount >= 2) EvaMeetingNotes.stopAudio() }
                     handler.postDelayed({ startListening() }, 350L); return
@@ -306,6 +296,16 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
                 val userText = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim() ?: ""
                 if (userText.isEmpty() || handledCurrentUtterance) {
                     handler.postDelayed({ startListening() }, 300L); return
+                }
+                if (isTranslatorMode) {
+                    val low = userText.lowercase(Locale.getDefault())
+                    if (low.contains("translate mode off") || low.contains("translate band") || low.contains("translator band")) {
+                        isTranslatorMode = false
+                        respond("Live translator mode band kar diya hai Boss.")
+                    } else {
+                        translateLiveWithGemini(userText)
+                    }
+                    return
                 }
                 if (isMeetingRecording) {
                     val low = userText.lowercase(Locale.getDefault())
