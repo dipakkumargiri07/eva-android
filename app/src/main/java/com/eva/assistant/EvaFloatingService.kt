@@ -779,11 +779,11 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             "volume" -> adjustVolume(obj.optString("mode", "up"))
             "youtube" -> {
                 val q = URLEncoder.encode(obj.optString("query", ""), "UTF-8")
-                openWebUri("[https://www.youtube.com/results?search_query=$q](https://www.youtube.com/results?search_query=$q)")
+                openWebUri("https://www.youtube.com/results?search_query=$q")
             }
             "google" -> {
                 val q = URLEncoder.encode(obj.optString("query", ""), "UTF-8")
-                openWebUri("[https://www.google.com/search?q=$q](https://www.google.com/search?q=$q)")
+                openWebUri("https://www.google.com/search?q=$q")
             }
             "navigate" -> {
                 val dest = URLEncoder.encode(obj.optString("destination", ""), "UTF-8")
