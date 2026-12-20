@@ -702,7 +702,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
                 .toString()
 
             var rawReply = ""
-            for (model in listOf("gemini-3.5-flash-lite", "gemini-3.8-flash")) {
+            for (model in listOf("gemini-2.5-flash", "gemini-2.0-flash")) {
                 try {
                     val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey").openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"; setRequestProperty("Content-Type", "application/json")
@@ -909,7 +909,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
                         .put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/jpeg").put("data", b64)))
                     val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts))).toString()
                     var ans = ""
-                    for (model in listOf("gemini-3.5-flash-lite", "gemini-3.8-flash")) {
+                    for (model in listOf("gemini-2.5-flash", "gemini-2.0-flash")) {
                         val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey").openConnection() as HttpURLConnection).apply {
                             requestMethod = "POST"; setRequestProperty("Content-Type", "application/json")
                             doOutput = true; connectTimeout = 8000; readTimeout = 12000
@@ -960,7 +960,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
                 try {
                     val prompt = "Extract key tasks/action items and a short summary in Hinglish bullet points from this meeting transcript:\n$rawTranscript"
                     val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt))))).toString()
-                    val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$apiKey").openConnection() as HttpURLConnection).apply {
+                    val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey").openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); doOutput = true; connectTimeout = 8000; readTimeout = 10000
                     }
                     OutputStreamWriter(conn.outputStream).use { it.write(body) }
@@ -986,7 +986,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
                 val prompt = "You are Eva, Boss's natural Hinglish assistant. Summarize these latest emails in 2-3 natural conversational Hinglish sentences (group duplicate alerts, no bullet points, no robotic 'Mail 1'). If any email needs a reply or task, briefly ask Boss if you should reply or add to To-Do:\n$raw"
                 val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt))))).toString()
                 var summary = raw
-                for (model in listOf("gemini-3.5-flash-lite", "gemini-3.8-flash")) {
+                for (model in listOf("gemini-2.5-flash", "gemini-2.0-flash")) {
                     val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey").openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); doOutput = true; connectTimeout = 8000; readTimeout = 10000
                     }
@@ -1013,7 +1013,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             try {
                 val prompt = "Translate this text. If it is Hindi/Hinglish, translate to natural English. If it is English, translate to natural Hindi (Roman script). Return ONLY the translated sentence: $text"
                 val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt))))).toString()
-                val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$apiKey").openConnection() as HttpURLConnection).apply {
+                val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); doOutput = true; connectTimeout = 6000; readTimeout = 8000
                 }
                 OutputStreamWriter(conn.outputStream).use { it.write(body) }
