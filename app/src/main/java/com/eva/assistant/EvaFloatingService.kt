@@ -294,6 +294,12 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             override fun onResults(results: Bundle?) {
                 isListening = false
                 val userText = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim() ?: ""
+
+        val smartReply = EvaSmartRouter.handleCommand(this, userText)
+        if (smartReply != null) {
+            speak(smartReply)
+            return
+        }
                 if (userText.isEmpty() || handledCurrentUtterance) {
                     handler.postDelayed({ startListening() }, 300L); return
                 }
@@ -959,6 +965,8 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             CoroutineScope(Dispatchers.IO).launch {
                 try {
                     val prompt = "Extract key tasks/action items and a short summary in Hinglish bullet points from this meeting transcript:\n$rawTranscript"
+        val memCtx = EvaMemoryManager.getPromptContext(this, prompt)
+        val finalPrompt = if (memCtx.isNotBlank()) "$memCtx\n\n$prompt" else prompt
                     val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt))))).toString()
                     val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$apiKey").openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); doOutput = true; connectTimeout = 8000; readTimeout = 10000
