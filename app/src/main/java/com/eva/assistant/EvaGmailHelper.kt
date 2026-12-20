@@ -16,6 +16,17 @@ object EvaGmailHelper {
     @Volatile var lastFromEmail: String = ""
     @Volatile var lastSubject: String = ""
 
+    private val botSenders = listOf(
+        "notifications@github.com",
+        "noreply",
+        "no-reply",
+        "donotreply",
+        "do-not-reply",
+        "mailer-daemon",
+        "bounce@",
+        "newsletter"
+    )
+
     fun saveConfig(ctx: Context, email: String, appPass: String) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("gmail_email", email.trim())
@@ -74,7 +85,7 @@ object EvaGmailHelper {
         val pass = getPass(ctx)
         if (email.isBlank() || pass.isBlank()) return false to "Boss, pehle Eva app mein Connect Gmail par jakar Gmail aur App Password save kijiye."
         return try {
-            val sock = (SSLSocketFactory.getDefault().createSocket("imap.gmail.com", 993) as SSLSocket).apply { soTimeout = 10000 }
+            val sock = (SSLSocketFactory.getDefault().createSocket("imap.gmail.com", 993) as SSLSocket).apply { soTimeout = 12000 }
             val r = BufferedReader(InputStreamReader(sock.inputStream))
             val w = BufferedWriter(OutputStreamWriter(sock.outputStream))
             r.readLine()
@@ -92,7 +103,7 @@ object EvaGmailHelper {
             }
             if (total <= 0) { sock.close(); return false to "Boss, aapke Gmail inbox mein koi mail nahi hai." }
 
-            val start = (total - 4).coerceAtLeast(1)
+            val start = (total - 24).coerceAtLeast(1)
             w.write("A3 FETCH $start:$total (BODY.PEEK[HEADER.FIELDS (FROM SUBJECT)])\r\n"); w.flush()
             val fetchLines = readImapResp(r, "A3")
             w.write("A4 LOGOUT\r\n"); w.flush()
@@ -110,14 +121,21 @@ object EvaGmailHelper {
                 }
             }
             if (curFrom.isNotEmpty() || curSub.isNotEmpty()) mails.add(curFrom to curSub)
-            val ordered = mails.reversed()
-            if (ordered.isEmpty()) return false to "Boss, latest emails read nahi ho payin."
 
-            val latest = ordered.first()
+            val ordered = mails.reversed()
+            val primaryMails = ordered.filter { (from, _) ->
+                val fLow = from.lowercase()
+                botSenders.none { fLow.contains(it) }
+            }.take(5)
+
+            val finalMails = if (primaryMails.isNotEmpty()) primaryMails else ordered.take(5)
+            if (finalMails.isEmpty()) return false to "Boss, latest emails read nahi ho payin."
+
+            val latest = finalMails.first()
             lastFromEmail = Regex("""<([^>]+)>""").find(latest.first)?.groupValues?.getOrNull(1) ?: latest.first
             lastSubject = latest.second.ifBlank { "Reply from Eva" }
 
-            val digest = ordered.mapIndexed { idx, (f, s) ->
+            val digest = finalMails.mapIndexed { idx, (f, s) ->
                 val senderName = f.substringBefore("<").replace("\"", "").trim().ifBlank { f }
                 "${idx + 1}. From: $senderName | Subject: ${s.ifBlank { "No subject" }}"
             }.joinToString("\n")
