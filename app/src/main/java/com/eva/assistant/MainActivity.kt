@@ -59,7 +59,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.parseColor("#38BDF8"))
         })
         titleCol.addView(TextView(this).apply {
-            text = "QUANTUM CORE ASSISTANT • V4.1 PRO"
+            text = "QUANTUM CORE ASSISTANT • V4.2 QUANTUM"
             textSize = 10f
             letterSpacing = 0.08f
             setTextColor(Color.parseColor("#94A3B8"))
@@ -121,6 +121,9 @@ class MainActivity : AppCompatActivity() {
             recreate()
         })
 
+        panel.addView(makeActionBtn("ENABLE SCROLL ACCESSIBILITY", "#0D1B30", "#00E5FF") {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        })
         panel.addView(makeActionBtn("NOTIFICATION READER ACCESS", "#0D1B30", "#A855F7") {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         })

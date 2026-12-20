@@ -447,10 +447,25 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
         if (cmd.contains("notes clear") || cmd.contains("note delete")) {
             EvaHelpers.clearNotes(this); respond("Saare notes clear kar diye Boss."); return
         }
-        if (cmd.contains("naye messages") || cmd.contains("notification padho")) {
-            val msgs = synchronized(EvaNotificationListener.recentMessages) { EvaNotificationListener.recentMessages.toList() }
-            if (msgs.isEmpty()) respond("Abhi koi naya message nahi aaya hai Boss.")
-            else respond("Latest messages hain: " + msgs.take(3).joinToString(". ")); return
+        if (cmd.contains("message") && (cmd.contains("padho") || cmd.contains("read") || cmd.contains("batao")) || cmd.contains("notification padho")) {
+            if (EvaNotificationListener.instance == null) {
+                respond("Boss, pehle Eva app mein Notification Reader Access ON kar dijiye."); return
+            }
+            val msgs = EvaNotificationListener.getAllReadableMessages()
+            if (msgs.isEmpty()) respond("Abhi koi naya WhatsApp ya SMS message nahi hai Boss.")
+            else respond("Aapke messages hain: " + msgs.joinToString(". ")); return
+        }
+        if (cmd.contains("scroll down") || cmd.contains("niche scroll") || cmd.contains("neeche scroll") || cmd.contains("next video") || cmd.contains("next reel") || cmd.contains("agla video")) {
+            if (EvaAccessibilityService.scrollDown()) respond("Niche scroll kar diya Boss.")
+            else respond("Boss, pehle Eva app mein Scroll Accessibility ON kar dijiye."); return
+        }
+        if (cmd.contains("scroll up") || cmd.contains("upar scroll") || cmd.contains("previous video") || cmd.contains("pichla video")) {
+            if (EvaAccessibilityService.scrollUp()) respond("Upar scroll kar diya Boss.")
+            else respond("Boss, pehle Eva app mein Scroll Accessibility ON kar dijiye."); return
+        }
+        if (cmd == "back" || cmd.contains("back jao") || cmd.contains("peeche jao")) {
+            if (EvaAccessibilityService.goBack()) respond("Back kar diya Boss.")
+            else respond("Boss, pehle Scroll Accessibility ON kar dijiye."); return
         }
         if (cmd.contains("emergency help") || cmd.contains("sos")) {
             respond(EvaHelpers.sendEmergencySos(this)); return
