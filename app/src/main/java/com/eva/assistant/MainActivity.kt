@@ -59,7 +59,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.parseColor("#38BDF8"))
         })
         titleCol.addView(TextView(this).apply {
-            text = "QUANTUM CORE ASSISTANT • V4.3 QUANTUM"
+            text = "QUANTUM CORE ASSISTANT • V4.5 QUANTUM PRO"
             textSize = 10f
             letterSpacing = 0.08f
             setTextColor(Color.parseColor("#94A3B8"))
@@ -121,6 +121,35 @@ class MainActivity : AppCompatActivity() {
             recreate()
         })
 
+        panel.addView(makeActionBtn("VIEW NOTES & MEETINGS", "#0B2922", "#22C55E") {
+            val allText = EvaMeetingNotes.getFormattedAllText(this)
+            val tv = TextView(this).apply { text = allText; textSize = 13f; setPadding(40, 30, 40, 30); setTextIsSelectable(true) }
+            AlertDialog.Builder(this).setTitle("Saved Notes & Meetings").setView(ScrollView(this).apply { addView(tv) })
+                .setPositiveButton("Share") { _, _ ->
+                    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, allText), "Share Notes"))
+                }
+                .setNeutralButton("Clear All") { _, _ -> EvaMeetingNotes.clearAll(this); Toast.makeText(this, "Notes cleared", Toast.LENGTH_SHORT).show() }
+                .setNegativeButton("Close", null).show()
+        })
+        panel.addView(makeActionBtn("CONNECT GMAIL (READ & REPLY)", "#1E1B4B", "#38BDF8") {
+            val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(45, 25, 45, 10) }
+            val etMail = EditText(this).apply { hint = "Your Gmail ID"; setText(EvaGmailHelper.getEmail(this@MainActivity)) }
+            val etPass = EditText(this).apply { hint = "16-digit Google App Password" }
+            box.addView(etMail); box.addView(etPass)
+            AlertDialog.Builder(this).setTitle("Connect Gmail").setView(box)
+                .setPositiveButton("Save") { _, _ ->
+                    EvaGmailHelper.saveConfig(this, etMail.text.toString(), etPass.text.toString())
+                    Toast.makeText(this, "Gmail Connected!", Toast.LENGTH_SHORT).show()
+                }.setNegativeButton("Cancel", null).show()
+        })
+        panel.addView(makeActionBtn("EVA LEARNED MEMORY", "#2E1065", "#E879F9") {
+            val facts = EvaMemory.getAllFacts(this)
+            val txt = if (facts.isEmpty()) "Eva ne abhi koi personal memory save nahi ki hai." else facts.mapIndexed { i, f -> "${i + 1}. $f" }.joinToString("\n\n")
+            val tv = TextView(this).apply { text = txt; textSize = 13f; setPadding(40, 30, 40, 30); setTextIsSelectable(true) }
+            AlertDialog.Builder(this).setTitle("Eva Self-Learning Memory").setView(ScrollView(this).apply { addView(tv) })
+                .setNeutralButton("Clear") { _, _ -> EvaMemory.clearAll(this); Toast.makeText(this, "Memory cleared", Toast.LENGTH_SHORT).show() }
+                .setNegativeButton("Close", null).show()
+        })
         panel.addView(makeActionBtn("ENABLE SCROLL ACCESSIBILITY", "#0D1B30", "#00E5FF") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         })

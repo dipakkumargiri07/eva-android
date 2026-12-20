@@ -56,6 +56,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
+import android.graphics.Bitmap
+import android.util.Base64
+import java.io.ByteArrayOutputStream
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
@@ -78,6 +82,10 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
     private var isSpeaking = false
     private var isPaused = false
     private var handledCurrentUtterance = false
+    private var isMeetingRecording = false
+    private var meetingAudioErrCount = 0
+    private var meetingAudioPath = ""
+    private val meetingLines = mutableListOf<String>()
 
     private val prefsName = "EvaPrefs"
     private val keyPref = "gemini_api_key"
@@ -249,6 +257,10 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             }
             override fun onError(error: Int) {
                 isListening = false
+                if (isMeetingRecording) {
+                    if (error == SpeechRecognizer.ERROR_AUDIO) { meetingAudioErrCount++; if (meetingAudioErrCount >= 2) EvaMeetingNotes.stopAudio() }
+                    handler.postDelayed({ startListening() }, 350L); return
+                }
                 if (!isSpeaking) {
                     orbView.setState(SiriOrbView.State.IDLE)
                     handler.postDelayed({ startListening() }, if (isPaused) 1000L else 400L)
@@ -274,12 +286,24 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
                 if (userText.isEmpty() || handledCurrentUtterance) {
                     handler.postDelayed({ startListening() }, 300L); return
                 }
+                if (isMeetingRecording) {
+                    val low = userText.lowercase(Locale.getDefault())
+                    if (low.contains("recording band") || low.contains("recording stop") || low.contains("stop recording") || low.contains("meeting band")) {
+                        stopMeetingRecording()
+                    } else {
+                        val ts = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
+                        meetingLines.add("[$ts] $userText")
+                        updateTranscript("REC ● $userText")
+                        handler.postDelayed({ startListening() }, 250L)
+                    }
+                    return
+                }
                 if (isPaused) {
                     val lower = userText.lowercase(Locale.getDefault())
                     if (lower.contains("hey eva") || lower.contains("hello eva") || lower.contains("eva")) {
                         isPaused = false
                         val rem = lower.replace("hey eva", "").replace("hello eva", "").replace("eva", "").trim()
-                        if (rem.isEmpty()) respond("Haan Boss, boliye.") else processCommand(rem)
+                        if (rem.isEmpty()) respond(getTimeGreeting()) else processCommand(rem)
                     } else {
                         handler.postDelayed({ startListening() }, 850L)
                     }
@@ -395,8 +419,9 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
 
     private fun processCommand(userText: String) {
         val cmd = userText.lowercase(Locale.getDefault()).trim()
-        if (cmd.contains("stop listening") || cmd == "stop" || cmd.contains("chup raho") || cmd.contains("so jao")) {
-            isPaused = true; orbView.setState(SiriOrbView.State.IDLE); respond("Okay Boss, standby par hoon."); return
+        if (cmd == "eva" || cmd == "hey eva" || cmd == "hello eva") { isPaused = false; respond(getTimeGreeting()); return }
+        if (cmd.contains("stop listening") || cmd == "stop" || cmd == "eva stop" || cmd.contains("chup raho") || cmd.contains("band raho") || cmd.contains("so jao")) {
+            isPaused = true; orbView.setState(SiriOrbView.State.IDLE); respond("Ok Boss"); return
         }
         if (cmd.contains("home screen") || cmd.contains("home par jao") || cmd.contains("close app")) {
             goToHomeScreen(); respond("Home screen par aa gaye Boss."); return
@@ -490,6 +515,43 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
         if (cmd.contains("summarize") || cmd.contains("summary") || cmd.contains("messages ka summary")) {
             summarizeUnreadMessages(); return
         }
+        if (cmd.contains("recording start") || cmd.contains("recording shuru") || cmd.contains("start recording") || cmd.contains("meeting record")) {
+            startMeetingRecording(); return
+        }
+        if (cmd.contains("recording band") || cmd.contains("recording stop") || cmd.contains("stop recording") || cmd.contains("meeting band")) {
+            stopMeetingRecording(); return
+        }
+        if (cmd.contains("screenshot") || cmd.contains("screen padho") || cmd.contains("screen read") || cmd.contains("screen analyze") || cmd.contains("screen ka reply")) {
+            val needAi = cmd.contains("padho") || cmd.contains("read") || cmd.contains("analyze") || cmd.contains("reply") || cmd.contains("batao") || cmd.contains("kya")
+            if (needAi) analyzeScreenWithGemini(userText) else takeQuickScreenshot()
+            return
+        }
+        if (cmd.contains("email") || cmd.contains("gmail") || cmd.contains("mail")) {
+            if (cmd.contains("reply") || cmd.contains("bhejo") || cmd.contains("send")) {
+                askGemini(userText); return
+            }
+            if (cmd.contains("padho") || cmd.contains("batao") || cmd.contains("check") || cmd.contains("latest") || cmd.contains("read")) {
+                CoroutineScope(Dispatchers.IO).launch {
+                    val res = EvaGmailHelper.fetchLatestEmails(this@EvaFloatingService)
+                    withContext(Dispatchers.Main) { respond(res) }
+                }; return
+            }
+        }
+        if (cmd.contains("note save") || cmd.contains("note likh") || cmd.contains("note kar") || cmd.startsWith("note ")) {
+            val content = userText.replace(Regex("(?i)eva|ek|note save karo|note likho|note likh lo|note karo|note kar lo|ki|note"), "").trim()
+            if (content.isNotEmpty()) { EvaMeetingNotes.addNote(this, "Quick Note", content); respond("Note save kar liya Boss.") }
+            else respond("Kya note save karna hai Boss?"); return
+        }
+        if (cmd.contains("notes padho") || cmd.contains("note padho") || cmd.contains("read notes") || cmd.contains("mere notes")) {
+            respond(EvaMeetingNotes.readAloudSummary(this)); return
+        }
+        if (cmd.contains("notes clear") || cmd.contains("note delete")) {
+            EvaMeetingNotes.clearAll(this); respond("Saare notes clear kar diye Boss."); return
+        }
+        if (cmd.contains("yaad rakhna") || cmd.contains("yaad rakho")) {
+            val fact = userText.replace(Regex("(?i)eva|yaad rakhna|yaad rakho|ki"), "").trim()
+            if (fact.isNotEmpty()) { EvaMemory.addFact(this, fact); respond("Haan Boss, yeh baat maine apni memory mein save kar li hai."); return }
+        }
         askGemini(userText)
     }
 
@@ -548,7 +610,8 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
                 ALWAYS reply in natural Hinglish (Roman Hindi + English), NEVER pure English or Devanagari.
                 Keep "reply" to 1 short sentence.
                 Return 1 or multiple actions in the "actions" array in execution order.
-                Supported actions: open_app, go_home, stop_listening, torch, volume, youtube, google, navigate, alarm, timer, camera, call, sms, whatsapp, reply_notification, summarize_messages, weather, chat.
+                Supported actions: open_app, go_home, stop_listening, torch, volume, youtube, google, navigate, alarm, timer, camera, call, sms, whatsapp, reply_notification, summarize_messages, save_note, read_notes, start_recording, stop_recording, screenshot, analyze_screen, read_email, reply_email, weather, chat.
+                If Boss shares a personal preference, routine, or correction, store a short 1-line note in the "remember" field so you learn over time.${EvaMemory.getPromptBlock(this@EvaFloatingService)}
             """.trimIndent()
 
             val schema = JSONObject("""
@@ -556,6 +619,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
                   "type": "OBJECT",
                   "properties": {
                     "reply": { "type": "STRING" },
+                    "remember": { "type": "STRING" },
                     "actions": {
                       "type": "ARRAY",
                       "items": {
@@ -627,6 +691,8 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
         try {
             val obj = JSONObject(cleaned)
             val reply = obj.optString("reply", "Ho gaya Boss.")
+            val mem = obj.optString("remember", "").trim()
+            if (mem.isNotEmpty()) EvaMemory.addFact(this, mem)
             val actions = obj.optJSONArray("actions") ?: JSONArray()
             conversationHistory.add(JSONObject().put("role", "model").put("parts", JSONArray().put(JSONObject().put("text", reply))))
 
@@ -676,17 +742,38 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
                 openWebUri("google.navigation:q=$dest")
             }
             "alarm" -> {
-                val intent = Intent(AlarmClock.ACTION_SET_ALARM)
-                    .putExtra(AlarmClock.EXTRA_HOUR, obj.optInt("hour", 7).coerceIn(0, 23))
-                    .putExtra(AlarmClock.EXTRA_MINUTES, obj.optInt("minute", 0).coerceIn(0, 59))
-                    .putExtra(AlarmClock.EXTRA_SKIP_UI, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                try { startActivity(intent) } catch (_: Exception) { respond("Alarm set nahi ho paya Boss.") }
+                val h = obj.optInt("hour", 7).coerceIn(0, 23); val m = obj.optInt("minute", 0).coerceIn(0, 59)
+                val msg = obj.optString("message", "Eva Alarm").ifBlank { "Eva Alarm" }
+                val i1 = Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, h).putExtra(AlarmClock.EXTRA_MINUTES, m).putExtra(AlarmClock.EXTRA_MESSAGE, msg).putExtra(AlarmClock.EXTRA_SKIP_UI, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                try { startActivity(i1) } catch (_: Exception) {
+                    val i2 = Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, h).putExtra(AlarmClock.EXTRA_MINUTES, m).putExtra(AlarmClock.EXTRA_MESSAGE, msg).putExtra(AlarmClock.EXTRA_SKIP_UI, false).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    try { startActivity(i2) } catch (_: Exception) { respond("Alarm set nahi ho paya Boss.") }
+                }
             }
             "timer" -> {
-                val intent = Intent(AlarmClock.ACTION_SET_TIMER)
-                    .putExtra(AlarmClock.EXTRA_LENGTH, obj.optInt("minutes", 5).coerceAtLeast(1) * 60)
-                    .putExtra(AlarmClock.EXTRA_SKIP_UI, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                try { startActivity(intent) } catch (_: Exception) { respond("Timer set nahi ho paya Boss.") }
+                val secs = obj.optInt("minutes", 5).coerceAtLeast(1) * 60
+                val i1 = Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, secs).putExtra(AlarmClock.EXTRA_SKIP_UI, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                try { startActivity(i1) } catch (_: Exception) {
+                    val i2 = Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, secs).putExtra(AlarmClock.EXTRA_SKIP_UI, false).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    try { startActivity(i2) } catch (_: Exception) { respond("Timer set nahi ho paya Boss.") }
+                }
+            }
+            "save_note" -> {
+                val txt = obj.optString("message", "").ifBlank { obj.optString("query", "") }
+                if (txt.isNotBlank()) EvaMeetingNotes.addNote(this, "Quick Note", txt)
+            }
+            "read_notes" -> respond(EvaMeetingNotes.readAloudSummary(this))
+            "start_recording" -> startMeetingRecording()
+            "stop_recording" -> stopMeetingRecording()
+            "screenshot" -> takeQuickScreenshot()
+            "analyze_screen" -> analyzeScreenWithGemini(obj.optString("query", "Is screen ko padho aur Hinglish mein batao."))
+            "read_email" -> CoroutineScope(Dispatchers.IO).launch {
+                val res = EvaGmailHelper.fetchLatestEmails(this@EvaFloatingService)
+                withContext(Dispatchers.Main) { respond(res) }
+            }
+            "reply_email" -> CoroutineScope(Dispatchers.IO).launch {
+                val res = EvaGmailHelper.sendEmailReply(this@EvaFloatingService, obj.optString("target", ""), obj.optString("query", ""), obj.optString("message", ""))
+                withContext(Dispatchers.Main) { respond(res) }
             }
             "camera" -> startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             "call" -> {
@@ -719,6 +806,116 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
                 }
             }
             else -> {}
+        }
+    }
+
+    private fun getTimeGreeting(): String {
+        val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val greet = when (h) {
+            in 5..11 -> "Good morning Boss"
+            in 12..16 -> "Good afternoon Boss"
+            else -> "Good evening Boss"
+        }
+        return "$greet, kaise hain aap? Batayiye kya karoon?"
+    }
+
+    private fun takeQuickScreenshot() {
+        EvaAccessibilityService.captureScreen(this, true) { bmp, path ->
+            bmp?.recycle()
+            handler.post {
+                if (path != null) respond("Screenshot save kar liya hai Boss.")
+                else respond("Boss, screenshot ke liye Accessibility ON hona chahiye.")
+            }
+        }
+    }
+
+    private fun analyzeScreenWithGemini(instruction: String) {
+        val apiKey = getSharedPreferences(prefsName, Context.MODE_PRIVATE).getString(keyPref, "") ?: ""
+        if (apiKey.isBlank()) { respond("Boss, pehle Gemini API Key save kijiye."); return }
+        orbView.setState(SiriOrbView.State.THINKING)
+        EvaAccessibilityService.captureScreen(this, true) { bmp, _ ->
+            if (bmp == null) {
+                handler.post { respond("Boss, screen capture nahi ho payi. Accessibility ON check karein.") }
+                return@captureScreen
+            }
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    val scale = (960f / bmp.width).coerceAtMost(1f)
+                    val small = Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true)
+                    bmp.recycle()
+                    val baos = ByteArrayOutputStream()
+                    small.compress(Bitmap.CompressFormat.JPEG, 75, baos)
+                    small.recycle()
+                    val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+
+                    val parts = JSONArray()
+                        .put(JSONObject().put("text", "You are Eva, Boss's Hinglish voice assistant. Analyze this phone screenshot and answer Boss's request in 2 short natural Hinglish sentences (Roman Hindi + English, no markdown): $instruction"))
+                        .put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/jpeg").put("data", b64)))
+                    val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts))).toString()
+                    var ans = ""
+                    for (model in listOf("gemini-3.5-flash-lite", "gemini-3.8-flash")) {
+                        val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey").openConnection() as HttpURLConnection).apply {
+                            requestMethod = "POST"; setRequestProperty("Content-Type", "application/json")
+                            doOutput = true; connectTimeout = 8000; readTimeout = 12000
+                        }
+                        OutputStreamWriter(conn.outputStream).use { it.write(body) }
+                        if (conn.responseCode in 200..299) {
+                            ans = JSONObject(conn.inputStream.bufferedReader().readText())
+                                .optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
+                                ?.optJSONArray("parts")?.optJSONObject(0)?.optString("text", "")?.trim() ?: ""
+                            if (ans.isNotEmpty()) break
+                        }
+                    }
+                    withContext(Dispatchers.Main) {
+                        respond(if (ans.isNotBlank()) ans.replace(Regex("[*_#`~]"), "") else "Screen analyze nahi ho payi Boss.")
+                    }
+                } catch (_: Exception) {
+                    withContext(Dispatchers.Main) { respond("Screen analysis mein network error aaya Boss.") }
+                }
+            }
+        }
+    }
+
+    private fun startMeetingRecording() {
+        if (isMeetingRecording) { respond("Recording pehle se chal rahi hai Boss."); return }
+        meetingLines.clear(); meetingAudioErrCount = 0; isPaused = false; isMeetingRecording = true
+        meetingAudioPath = EvaMeetingNotes.startAudio(this) ?: ""
+        updateTranscript("REC ● Meeting recording & live notes ON")
+        respond("Meeting recording aur live notes shuru kar diye hain Boss.")
+    }
+
+    private fun stopMeetingRecording() {
+        if (!isMeetingRecording) { respond("Abhi koi recording nahi chal rahi hai Boss."); return }
+        isMeetingRecording = false
+        val savedAudio = EvaMeetingNotes.stopAudio() ?: meetingAudioPath
+        val rawTranscript = meetingLines.joinToString("\n")
+        if (rawTranscript.isBlank()) {
+            if (savedAudio.isNotBlank()) {
+                EvaMeetingNotes.addNote(this, "Meeting Recording", "Audio recorded.", savedAudio)
+                respond("Meeting audio save ho gaya Boss.")
+            } else respond("Koi conversation record nahi hui Boss.")
+            return
+        }
+        EvaMeetingNotes.addNote(this, "Meeting Notes & Tasks", rawTranscript, savedAudio)
+        respond("Recording band kar di Boss. Meeting notes aur tasks save ho gaye hain.")
+        val apiKey = getSharedPreferences(prefsName, Context.MODE_PRIVATE).getString(keyPref, "") ?: ""
+        if (apiKey.isNotBlank()) {
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    val prompt = "Extract key tasks/action items and a short summary in Hinglish bullet points from this meeting transcript:\n$rawTranscript"
+                    val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt))))).toString()
+                    val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$apiKey").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"; setRequestProperty("Content-Type", "application/json"); doOutput = true; connectTimeout = 8000; readTimeout = 10000
+                    }
+                    OutputStreamWriter(conn.outputStream).use { it.write(body) }
+                    if (conn.responseCode in 200..299) {
+                        val txt = JSONObject(conn.inputStream.bufferedReader().readText())
+                            .optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
+                            ?.optJSONArray("parts")?.optJSONObject(0)?.optString("text", "")?.trim() ?: ""
+                        if (txt.isNotBlank()) EvaMeetingNotes.updateLatestNote(this@EvaFloatingService, "$txt\n\n--- Full Transcript ---\n$rawTranscript")
+                    }
+                } catch (_: Exception) {}
+            }
         }
     }
 

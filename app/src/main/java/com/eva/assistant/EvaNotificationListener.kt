@@ -56,7 +56,7 @@ class EvaNotificationListener : NotificationListenerService() {
             try {
                 instance?.activeNotifications?.forEach { sbn ->
                     val pkg = sbn.packageName ?: return@forEach
-                    if (pkg.contains("whatsapp") || pkg.contains("messaging") || pkg.contains("mms") || pkg.contains("sms") || pkg.contains("instagram")) {
+                    if (pkg.contains("whatsapp") || pkg.contains("messaging") || pkg.contains("mms") || pkg.contains("sms") || pkg.contains("instagram") || pkg.contains("android.gm")) {
                         val ex = sbn.notification?.extras ?: return@forEach
                         val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim() ?: ""
                         val text = ex.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim() ?: ""
@@ -80,7 +80,7 @@ class EvaNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val pkg = sbn?.packageName ?: return
-        val allowed = listOf("com.whatsapp", "com.whatsapp.w4b", "com.google.android.apps.messaging", "com.instagram.android")
+        val allowed = listOf("com.whatsapp", "com.whatsapp.w4b", "com.google.android.apps.messaging", "com.instagram.android", "com.google.android.gm")
         if (pkg !in allowed && !pkg.contains("messaging") && !pkg.contains("sms")) return
 
         val ex = sbn.notification?.extras ?: return
