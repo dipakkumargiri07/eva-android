@@ -64,6 +64,10 @@ class SiriOrbView @JvmOverloads constructor(
         ampLevel = level.coerceIn(0f, 1f)
     }
 
+    fun setRms(rmsdB: Float) {
+        ampLevel = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val cx = width / 2f
