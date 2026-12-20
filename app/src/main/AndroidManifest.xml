@@ -79,5 +79,6 @@
             </intent-filter>
         </service>
 
+            <receiver android:name=".EvaMarketAlertReceiver" android:exported="false" />
     </application>
 </manifest>

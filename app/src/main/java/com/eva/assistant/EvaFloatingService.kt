@@ -445,6 +445,39 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun processCommand(userText: String) {
+        val lowCmd = userText.lowercase(java.util.Locale.US)
+        val isDetailReq = EvaMarketNewsHelper.lastItems.isNotEmpty() && (
+            lowCmd.contains("detail") || lowCmd.contains("explain") ||
+            lowCmd.contains("impact") || lowCmd.contains("aur batao") ||
+            lowCmd.contains("pehli") || lowCmd.contains("dusri") ||
+            lowCmd.contains("tisri") || lowCmd.contains("number ")
+        )
+        if (isDetailReq) {
+            val item = EvaMarketNewsHelper.findItemForDetail(userText)
+            if (item != null) {
+                respond("Ek second Boss, detail nikal rahi hoon.")
+                askGemini(
+                    "Is news/event ko 3-4 simple Hinglish lines mein explain karo. " +
+                    "Agar yeh ForexFactory USD Red Folder event hai toh Forecast vs Previous ke hisaab se XAUUSD (Gold) par possible bullish ya bearish impact bhi short mein batao: ${item.detail}"
+                )
+                return
+            }
+        }
+
+        val isBriefingReq = lowCmd.contains("aaj ki news") || lowCmd.contains("news batao") ||
+            lowCmd.contains("morning briefing") || lowCmd.contains("forex news") ||
+            lowCmd.contains("red folder") || lowCmd.contains("gold news") ||
+            lowCmd.contains("market news") || lowCmd.contains("khabar")
+        if (isBriefingReq) {
+            respond("Ek second Boss, ForexFactory aur aaj ki news check kar rahi hoon.")
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                val brief = EvaMarketNewsHelper.fetchMorningBriefing(this@EvaFloatingService)
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    respond(brief.ifBlank { "Boss, abhi news fetch nahi ho payi." })
+                }
+            }
+            return
+        }
         val cmd = userText.lowercase(Locale.getDefault()).trim()
         if (cmd == "eva" || cmd == "hey eva" || cmd == "hello eva") { isPaused = false; respond(getTimeGreeting()); return }
         if (cmd.contains("stop listening") || cmd == "stop" || cmd == "eva stop" || cmd.contains("chup raho") || cmd.contains("band raho") || cmd.contains("so jao")) {
@@ -1039,7 +1072,12 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
 
     private fun respond(text: String) {
         updateTranscript("Eva: $text")
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "eva_reply")
+        tts?.stop()
+        EvaNeuralVoice.speak(this, text) {
+            handler.post {
+                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "eva_reply")
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -1047,6 +1085,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
         try { windowManager.removeView(overlayView) } catch (_: Exception) {}
         transcriptCard?.let { try { windowManager.removeView(it) } catch (_: Exception) {} }
         speechRecognizer?.destroy()
+        EvaNeuralVoice.stop()
         tts?.shutdown()
         EvaSpeechBridge.onSpeak = null
         batteryMonitor?.unregister(this)
