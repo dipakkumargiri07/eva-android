@@ -20,132 +20,97 @@ class SiriOrbView @JvmOverloads constructor(
 
     enum class State { IDLE, LISTENING, THINKING, SPEAKING }
 
-    private var state: State = State.IDLE
-    private var rotOuter = 0f
-    private var rotInner = 0f
-    private var pulse = 0f
-    private var ampLevel = 0f
+    private var state = State.IDLE
+    private var phase = 0f
+    private var rmsBoost = 0f
 
-    private val neonGreen = Color.parseColor("#00FF9D")
-    private val neonCyan = Color.parseColor("#00F0FF")
-    private val alertAmber = Color.parseColor("#FFB800")
-
-    private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#D9041418")
-        style = Paint.Style.FILL
-    }
-
-    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-    }
-
-    private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 2f
-    }
-
-    private val corePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-    }
-
-    private val oval = RectF()
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
     fun setState(newState: State) {
         state = newState
-        invalidate()
     }
 
-    fun setAudioLevel(level: Float) {
-        ampLevel = level.coerceIn(0f, 1f)
-    }
-
-    fun setAmplitude(level: Float) {
-        ampLevel = level.coerceIn(0f, 1f)
-    }
-
-    fun setRms(rmsdB: Float) {
-        ampLevel = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
+    fun setRms(rmsDb: Float) {
+        val norm = ((rmsDb + 2f) / 12f).coerceIn(0f, 1.2f)
+        rmsBoost = rmsBoost * 0.6f + norm * 0.4f
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val cx = width / 2f
         val cy = height / 2f
-        val r = minOf(cx, cy) * 0.92f
-        if (r <= 0f) return
+        val baseR = minOf(cx, cy) * 0.72f
+        if (baseR <= 0f) return
 
         val speed = when (state) {
-            State.IDLE -> 0.8f
-            State.LISTENING -> 2.4f
-            State.THINKING -> 4.2f
-            State.SPEAKING -> 3.0f
+            State.IDLE -> 0.04f
+            State.LISTENING -> 0.09f
+            State.THINKING -> 0.13f
+            State.SPEAKING -> 0.11f
         }
-        rotOuter = (rotOuter + speed) % 360f
-        rotInner = (rotInner - speed * 1.5f) % 360f
-        pulse += 0.09f * speed
+        phase = (phase + speed) % (Math.PI.toFloat() * 200f)
+        rmsBoost *= 0.92f
 
-        val primaryColor = when (state) {
-            State.THINKING -> alertAmber
-            State.LISTENING -> neonCyan
-            else -> neonGreen
-        }
+        val pulse = 1f + sin(phase * 2.2f) * 0.04f + rmsBoost * 0.08f
+        val r = baseR * pulse
 
-        // Dark Translucent Emblem Base
-        canvas.drawCircle(cx, cy, r, bgPaint)
-
-        // Outer Frame Border
-        ringPaint.color = Color.parseColor("#6600F0FF")
-        ringPaint.strokeWidth = r * 0.045f
-        canvas.drawCircle(cx, cy, r * 0.96f, ringPaint)
-
-        // Counter-Rotating Cyan Outer HUD Arcs
-        val rOuter = r * 0.82f
-        oval.set(cx - rOuter, cy - rOuter, cx + rOuter, cy + rOuter)
-        ringPaint.color = neonCyan
-        ringPaint.strokeWidth = r * 0.065f
-        canvas.drawArc(oval, rotOuter, 85f, false, ringPaint)
-        canvas.drawArc(oval, rotOuter + 180f, 70f, false, ringPaint)
-
-        // Rotating Neon Green Inner Radar Arcs
-        val rInner = r * 0.62f
-        oval.set(cx - rInner, cy - rInner, cx + rInner, cy + rInner)
-        ringPaint.color = primaryColor
-        ringPaint.strokeWidth = r * 0.055f
-        canvas.drawArc(oval, rotInner, 110f, false, ringPaint)
-        canvas.drawArc(oval, rotInner + 195f, 80f, false, ringPaint)
-
-        // Precision Micro-Ticks
-        tickPaint.color = Color.parseColor("#9900FF9D")
-        for (deg in 0 until 360 step 15) {
-            val rad = Math.toRadians((deg + rotOuter * 0.5).toDouble())
-            val t1 = r * 0.70f
-            val t2 = if (deg % 45 == 0) r * 0.78f else r * 0.74f
-            canvas.drawLine(
-                cx + (cos(rad) * t1).toFloat(),
-                cy + (sin(rad) * t1).toFloat(),
-                cx + (cos(rad) * t2).toFloat(),
-                cy + (sin(rad) * t2).toFloat(),
-                tickPaint
-            )
-        }
-
-        // Tactical Crosshair
-        tickPaint.color = Color.parseColor("#5500F0FF")
-        canvas.drawLine(cx - r * 0.9f, cy, cx + r * 0.9f, cy, tickPaint)
-        canvas.drawLine(cx, cy - r * 0.9f, cx, cy + r * 0.9f, tickPaint)
-
-        // Glowing Emerald Energy Core
-        val coreScale = 0.34f + 0.07f * sin(pulse) + (ampLevel * 0.12f)
-        val coreR = r * coreScale
-        corePaint.shader = RadialGradient(
-            cx, cy, coreR * 1.5f,
-            intArrayOf(Color.WHITE, primaryColor, Color.parseColor("#5500F0FF"), Color.TRANSPARENT),
-            floatArrayOf(0f, 0.3f, 0.65f, 1f),
+        // Outer ambient quantum glow
+        fillPaint.shader = RadialGradient(
+            cx, cy, r * 1.35f,
+            intArrayOf(Color.argb(145, 0, 229, 255), Color.argb(90, 168, 85, 247), Color.TRANSPARENT),
+            floatArrayOf(0.15f, 0.58f, 1f),
             Shader.TileMode.CLAMP
         )
-        canvas.drawCircle(cx, cy, coreR * 1.5f, corePaint)
+        canvas.drawCircle(cx, cy, r * 1.35f, fillPaint)
 
-        if (isAttachedToWindow) postInvalidateOnAnimation()
+        // Outer translucent sphere shell
+        fillPaint.shader = RadialGradient(
+            cx, cy, r,
+            intArrayOf(Color.argb(40, 0, 229, 255), Color.argb(115, 56, 189, 248), Color.argb(165, 168, 85, 247)),
+            floatArrayOf(0.2f, 0.75f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(cx, cy, r, fillPaint)
+        fillPaint.shader = null
+
+        // 4 Tilted 3D Quantum Orbital Rings
+        val colors = intArrayOf(
+            Color.parseColor("#00E5FF"),
+            Color.parseColor("#A855F7"),
+            Color.parseColor("#38BDF8"),
+            Color.parseColor("#E879F9")
+        )
+        val angles = floatArrayOf(phase * 28f, phase * 28f + 45f, -phase * 34f + 90f, -phase * 24f + 135f)
+        val oval = RectF(cx - r * 0.94f, cy - r * 0.42f, cx + r * 0.94f, cy + r * 0.42f)
+
+        for (i in 0 until 4) {
+            canvas.save()
+            canvas.rotate(angles[i], cx, cy)
+            ringPaint.color = colors[i]
+            ringPaint.strokeWidth = r * 0.07f
+            ringPaint.alpha = 215
+            canvas.drawOval(oval, ringPaint)
+            canvas.restore()
+        }
+
+        // Orbiting energy sparks
+        for (k in 0 until 4) {
+            val a = phase * 1.9f + k * 1.57f
+            fillPaint.color = if (k % 2 == 0) Color.WHITE else Color.parseColor("#00E5FF")
+            canvas.drawCircle(cx + cos(a) * r * 0.75f, cy + sin(a) * r * 0.75f, r * 0.075f, fillPaint)
+        }
+
+        // Bright white-cyan quantum core
+        fillPaint.shader = RadialGradient(
+            cx, cy, r * 0.48f,
+            intArrayOf(Color.WHITE, Color.parseColor("#00E5FF"), Color.TRANSPARENT),
+            floatArrayOf(0f, 0.42f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(cx, cy, r * 0.48f, fillPaint)
+        fillPaint.shader = null
+
+        postInvalidateOnAnimation()
     }
 }
