@@ -16,6 +16,7 @@ import android.hardware.camera2.CameraManager
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.net.Uri
 import android.os.BatteryManager
@@ -45,6 +46,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -219,7 +221,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
                     isSpeaking = false
                     handler.post {
                         orbView.setState(SiriOrbView.State.IDLE)
-                        handler.postDelayed({ startListening() }, if (isPaused) 850L else 200L)
+                        handler.postDelayed({ startListening() }, if (isPaused) 850L else getSafeMicResumeDelayMs())
                     }
                 }
                 @Deprecated("Deprecated in Java")
@@ -485,6 +487,9 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             respond("Display brightness settings khol di Boss."); return
         }
+        if (cmd.contains("summarize") || cmd.contains("summary") || cmd.contains("messages ka summary")) {
+            summarizeUnreadMessages(); return
+        }
         askGemini(userText)
     }
 
@@ -511,6 +516,27 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
         return false
     }
 
+    private fun getSafeMicResumeDelayMs(): Long {
+        return try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val isBt = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                    it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
+            }
+            if (isBt) 650L else 400L
+        } catch (_: Exception) { 400L }
+    }
+
+    private fun summarizeUnreadMessages() {
+        val digest = EvaNotificationListener.getUnreadDigest()
+        if (digest.isBlank()) {
+            respond("Boss, abhi koi naya message nahi hai.")
+            return
+        }
+        askGemini("Summarize these unread notifications in 1 short Hinglish sentence for Boss:\n$digest")
+    }
+
     private fun askGemini(prompt: String) {
         val apiKey = getSharedPreferences(prefsName, Context.MODE_PRIVATE).getString(keyPref, "") ?: ""
         if (apiKey.isEmpty()) { respond("Boss, pehle Gemini API Key save kar dijiye."); return }
@@ -518,32 +544,56 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
 
         CoroutineScope(Dispatchers.IO).launch {
             val sysPrompt = """
-                You are Eva, a fast Hinglish voice assistant for Boss. ALWAYS reply in natural Hinglish (Roman Hindi + English), NEVER pure English or Devanagari. Keep reply to 1 short sentence.
-                Respond ONLY with valid JSON:
-                - Open app: {"action":"open_app","app_name":"exact app name","reply":"Hinglish confirmation"}
-                - Go home: {"action":"go_home","reply":"Hinglish confirmation"}
-                - Pause: {"action":"stop_listening","reply":"Hinglish confirmation"}
-                - Torch: {"action":"torch","state":"on or off","reply":"Hinglish confirmation"}
-                - Volume: {"action":"volume","mode":"up or down or max or mute","reply":"Hinglish confirmation"}
-                - YouTube: {"action":"youtube","query":"q","reply":"Hinglish confirmation"}
-                - Google: {"action":"google","query":"q","reply":"Hinglish confirmation"}
-                - Navigate: {"action":"navigate","destination":"place","reply":"Hinglish confirmation"}
-                - Alarm: {"action":"alarm","hour":7,"minute":30,"reply":"Hinglish confirmation"}
-                - Timer: {"action":"timer","minutes":5,"reply":"Hinglish confirmation"}
-                - Camera: {"action":"camera","reply":"Hinglish confirmation"}
-                - Call: {"action":"call","target":"number or contact name","reply":"Hinglish confirmation"}
-                - SMS: {"action":"sms","target":"number or contact name","message":"text","reply":"Hinglish confirmation"}
-                - WhatsApp: {"action":"whatsapp","target":"number or contact name","message":"text","reply":"Hinglish confirmation"}
-                - Weather: {"action":"weather","reply":"Mausam check kar rahi hoon Boss."}
-                - Chat: {"action":"chat","reply":"short natural Hinglish reply"}
+                You are Eva, a fast Hinglish voice assistant for Boss.
+                ALWAYS reply in natural Hinglish (Roman Hindi + English), NEVER pure English or Devanagari.
+                Keep "reply" to 1 short sentence.
+                Return 1 or multiple actions in the "actions" array in execution order.
+                Supported actions: open_app, go_home, stop_listening, torch, volume, youtube, google, navigate, alarm, timer, camera, call, sms, whatsapp, reply_notification, summarize_messages, weather, chat.
             """.trimIndent()
+
+            val schema = JSONObject("""
+                {
+                  "type": "OBJECT",
+                  "properties": {
+                    "reply": { "type": "STRING" },
+                    "actions": {
+                      "type": "ARRAY",
+                      "items": {
+                        "type": "OBJECT",
+                        "properties": {
+                          "action": { "type": "STRING" },
+                          "app_name": { "type": "STRING" },
+                          "state": { "type": "STRING" },
+                          "mode": { "type": "STRING" },
+                          "query": { "type": "STRING" },
+                          "destination": { "type": "STRING" },
+                          "target": { "type": "STRING" },
+                          "message": { "type": "STRING" },
+                          "hour": { "type": "INTEGER" },
+                          "minute": { "type": "INTEGER" },
+                          "minutes": { "type": "INTEGER" }
+                        },
+                        "required": ["action"]
+                      }
+                    }
+                  },
+                  "required": ["reply", "actions"]
+                }
+            """.trimIndent())
 
             conversationHistory.add(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt))))
             if (conversationHistory.size > 8) conversationHistory.removeAt(0)
             val contentsArr = JSONArray().apply { conversationHistory.forEach { put(it) } }
+            val genCfg = JSONObject()
+                .put("responseMimeType", "application/json")
+                .put("responseSchema", schema)
+                .put("temperature", 0.3)
+
             val body = JSONObject()
                 .put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sysPrompt))))
-                .put("contents", contentsArr).put("generationConfig", JSONObject().put("responseMimeType", "application/json")).toString()
+                .put("contents", contentsArr)
+                .put("generationConfig", genCfg)
+                .toString()
 
             var rawReply = ""
             for (model in listOf("gemini-3.5-flash-lite", "gemini-3.8-flash")) {
@@ -569,7 +619,6 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    @SuppressLint("MissingPermission")
     private fun handleStructuredReply(rawReply: String) {
         if (rawReply.isEmpty()) { respond("Sorry Boss, network mein dikkat hai."); return }
         val raw = rawReply.removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
@@ -577,75 +626,22 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
         val cleaned = if (sIdx != -1 && eIdx > sIdx) raw.substring(sIdx, eIdx + 1) else raw
         try {
             val obj = JSONObject(cleaned)
-            val action = obj.optString("action", "chat")
-            val reply = obj.optString("reply", "Haan Boss.")
+            val reply = obj.optString("reply", "Ho gaya Boss.")
+            val actions = obj.optJSONArray("actions") ?: JSONArray()
             conversationHistory.add(JSONObject().put("role", "model").put("parts", JSONArray().put(JSONObject().put("text", reply))))
 
-            when (action) {
-                "open_app" -> {
-                    val appName = obj.optString("app_name", "")
-                    if (appName.isNotEmpty() && launchAppDynamically(appName)) respond(reply)
-                    else respond("Sorry Boss, $appName nahi mila.")
+            var hasWeather = false
+            for (i in 0 until actions.length()) {
+                if (actions.optJSONObject(i)?.optString("action") == "weather") hasWeather = true
+            }
+            if (!hasWeather) respond(reply)
+
+            CoroutineScope(Dispatchers.Main).launch {
+                for (i in 0 until actions.length()) {
+                    val item = actions.optJSONObject(i) ?: continue
+                    executeSingleAction(item)
+                    if (i < actions.length() - 1) delay(450L)
                 }
-                "go_home" -> { goToHomeScreen(); respond(reply) }
-                "stop_listening" -> { isPaused = true; orbView.setState(SiriOrbView.State.IDLE); respond(reply) }
-                "torch" -> { setTorch(obj.optString("state", "on").equals("on", true)); respond(reply) }
-                "volume" -> { adjustVolume(obj.optString("mode", "up")); respond(reply) }
-                "youtube" -> {
-                    val q = URLEncoder.encode(obj.optString("query", ""), "UTF-8")
-                    openWebUri("[https://www.youtube.com/results?search_query=$q](https://www.youtube.com/results?search_query=$q)"); respond(reply)
-                }
-                "google" -> {
-                    val q = URLEncoder.encode(obj.optString("query", ""), "UTF-8")
-                    openWebUri("[https://www.google.com/search?q=$q](https://www.google.com/search?q=$q)"); respond(reply)
-                }
-                "navigate" -> {
-                    val dest = URLEncoder.encode(obj.optString("destination", ""), "UTF-8")
-                    openWebUri("google.navigation:q=$dest"); respond(reply)
-                }
-                "alarm" -> {
-                    val intent = Intent(AlarmClock.ACTION_SET_ALARM)
-                        .putExtra(AlarmClock.EXTRA_HOUR, obj.optInt("hour", 7).coerceIn(0, 23))
-                        .putExtra(AlarmClock.EXTRA_MINUTES, obj.optInt("minute", 0).coerceIn(0, 59))
-                        .putExtra(AlarmClock.EXTRA_SKIP_UI, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    try { startActivity(intent); respond(reply) } catch (_: Exception) { respond("Alarm set nahi ho paya Boss.") }
-                }
-                "timer" -> {
-                    val intent = Intent(AlarmClock.ACTION_SET_TIMER)
-                        .putExtra(AlarmClock.EXTRA_LENGTH, obj.optInt("minutes", 5).coerceAtLeast(1) * 60)
-                        .putExtra(AlarmClock.EXTRA_SKIP_UI, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    try { startActivity(intent); respond(reply) } catch (_: Exception) { respond("Timer set nahi ho paya Boss.") }
-                }
-                "camera" -> {
-                    startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    respond(reply)
-                }
-                "call" -> {
-                    val target = obj.optString("target", "")
-                    val digits = target.replace(Regex("[^0-9+]"), "")
-                    val num = if (digits.length >= 10) digits else findContactPhone(target)?.second
-                    if (!num.isNullOrBlank()) {
-                        val act = if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) Intent.ACTION_CALL else Intent.ACTION_DIAL
-                        startActivity(Intent(act, Uri.parse("tel:$num")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        respond(reply)
-                    } else respond("Contact '$target' nahi mila Boss.")
-                }
-                "sms" -> respond(sendSmsDirect(obj.optString("target", ""), obj.optString("message", "")))
-                "whatsapp" -> {
-                    val target = obj.optString("target", "")
-                    val msg = obj.optString("message", "")
-                    val digits = target.replace(Regex("[^0-9+]"), "")
-                    val num = if (digits.length >= 10) digits else findContactPhone(target)?.second
-                    if (!num.isNullOrBlank()) { EvaHelpers.openWhatsApp(this, num, msg); respond(reply) }
-                    else respond("Contact '$target' nahi mila Boss.")
-                }
-                "weather" -> {
-                    CoroutineScope(Dispatchers.IO).launch {
-                        val w = EvaHelpers.fetchWeatherSync(this@EvaFloatingService)
-                        withContext(Dispatchers.Main) { respond(w) }
-                    }
-                }
-                else -> respond(reply)
             }
         } catch (_: Exception) {
             if (cleaned.contains("action", true) || cleaned.contains("query", true)) {
@@ -653,6 +649,76 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             } else {
                 respond(cleaned.replace(Regex("[*_#`~{}]"), ""))
             }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun executeSingleAction(obj: JSONObject) {
+        when (obj.optString("action", "chat")) {
+            "open_app" -> {
+                val appName = obj.optString("app_name", "")
+                if (appName.isNotEmpty() && !launchAppDynamically(appName)) respond("Sorry Boss, $appName nahi mila.")
+            }
+            "go_home" -> goToHomeScreen()
+            "stop_listening" -> { isPaused = true; orbView.setState(SiriOrbView.State.IDLE) }
+            "torch" -> setTorch(obj.optString("state", "on").equals("on", true))
+            "volume" -> adjustVolume(obj.optString("mode", "up"))
+            "youtube" -> {
+                val q = URLEncoder.encode(obj.optString("query", ""), "UTF-8")
+                openWebUri("[https://www.youtube.com/results?search_query=$q](https://www.youtube.com/results?search_query=$q)")
+            }
+            "google" -> {
+                val q = URLEncoder.encode(obj.optString("query", ""), "UTF-8")
+                openWebUri("[https://www.google.com/search?q=$q](https://www.google.com/search?q=$q)")
+            }
+            "navigate" -> {
+                val dest = URLEncoder.encode(obj.optString("destination", ""), "UTF-8")
+                openWebUri("google.navigation:q=$dest")
+            }
+            "alarm" -> {
+                val intent = Intent(AlarmClock.ACTION_SET_ALARM)
+                    .putExtra(AlarmClock.EXTRA_HOUR, obj.optInt("hour", 7).coerceIn(0, 23))
+                    .putExtra(AlarmClock.EXTRA_MINUTES, obj.optInt("minute", 0).coerceIn(0, 59))
+                    .putExtra(AlarmClock.EXTRA_SKIP_UI, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                try { startActivity(intent) } catch (_: Exception) { respond("Alarm set nahi ho paya Boss.") }
+            }
+            "timer" -> {
+                val intent = Intent(AlarmClock.ACTION_SET_TIMER)
+                    .putExtra(AlarmClock.EXTRA_LENGTH, obj.optInt("minutes", 5).coerceAtLeast(1) * 60)
+                    .putExtra(AlarmClock.EXTRA_SKIP_UI, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                try { startActivity(intent) } catch (_: Exception) { respond("Timer set nahi ho paya Boss.") }
+            }
+            "camera" -> startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "call" -> {
+                val target = obj.optString("target", "")
+                val digits = target.replace(Regex("[^0-9+]"), "")
+                val num = if (digits.length >= 10) digits else findContactPhone(target)?.second
+                if (!num.isNullOrBlank()) {
+                    val act = if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) Intent.ACTION_CALL else Intent.ACTION_DIAL
+                    startActivity(Intent(act, Uri.parse("tel:$num")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } else respond("Contact '$target' nahi mila Boss.")
+            }
+            "sms" -> respond(sendSmsDirect(obj.optString("target", ""), obj.optString("message", "")))
+            "whatsapp" -> {
+                val target = obj.optString("target", "")
+                val msg = obj.optString("message", "")
+                val digits = target.replace(Regex("[^0-9+]"), "")
+                val num = if (digits.length >= 10) digits else findContactPhone(target)?.second
+                if (!num.isNullOrBlank()) EvaHelpers.openWhatsApp(this, num, msg)
+                else respond("Contact '$target' nahi mila Boss.")
+            }
+            "reply_notification" -> {
+                val ok = EvaNotificationListener.replyToSender(obj.optString("target", ""), obj.optString("message", ""))
+                if (!ok) respond("Unka recent notification nahi mila Boss.")
+            }
+            "summarize_messages" -> summarizeUnreadMessages()
+            "weather" -> {
+                CoroutineScope(Dispatchers.IO).launch {
+                    val w = EvaHelpers.fetchWeatherSync(this@EvaFloatingService)
+                    withContext(Dispatchers.Main) { respond(w) }
+                }
+            }
+            else -> {}
         }
     }
 

@@ -5,6 +5,7 @@ import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.os.Build
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 
 class EvaAccessibilityService : AccessibilityService() {
 
@@ -21,7 +22,21 @@ class EvaAccessibilityService : AccessibilityService() {
         instance = this
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (!WhatsAppAutoSender.isArmedAndValid()) return
+        val pkg = event?.packageName?.toString() ?: return
+        if (pkg != "com.whatsapp" && pkg != "com.whatsapp.w4b") return
+
+        val root = rootInActiveWindow ?: return
+        val sendNodes = root.findAccessibilityNodeInfosByViewId("com.whatsapp:id/send")
+            .ifEmpty { root.findAccessibilityNodeInfosByText("Send") }
+        val sendButton = sendNodes.firstOrNull { it.isClickable && it.isEnabled }
+        if (sendButton != null) {
+            WhatsAppAutoSender.disarm()
+            sendButton.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        }
+    }
+
     override fun onInterrupt() {}
 
     override fun onDestroy() {

@@ -88,6 +88,7 @@ object EvaHelpers {
         if (digits.length == 10) digits = "91$digits"
         val q = URLEncoder.encode(msg, "UTF-8")
         val uri = Uri.parse("https://api.whatsapp.com/send?phone=$digits&text=$q")
+        WhatsAppAutoSender.arm()
         ctx.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
@@ -140,5 +141,26 @@ object EvaHelpers {
             SmsManager.getDefault().sendTextMessage(num, null, "EMERGENCY SOS! Help needed. Live location: $link", null, null)
             "Emergency SOS aur aapki live location $num par bhej di hai Boss!"
         } catch (_: Exception) { "SOS SMS bhejne mein dikkat aayi Boss." }
+    }
+}
+
+object WhatsAppAutoSender {
+    @Volatile var pendingSend: Boolean = false
+    @Volatile var armedAtMs: Long = 0L
+
+    fun arm() {
+        pendingSend = true
+        armedAtMs = System.currentTimeMillis()
+    }
+
+    fun isArmedAndValid(): Boolean {
+        if (!pendingSend) return false
+        val expired = (System.currentTimeMillis() - armedAtMs) > 10_000L
+        if (expired) pendingSend = false
+        return !expired
+    }
+
+    fun disarm() {
+        pendingSend = false
     }
 }
