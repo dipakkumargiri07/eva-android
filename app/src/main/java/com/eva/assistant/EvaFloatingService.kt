@@ -27,6 +27,7 @@ import android.os.Looper
 import android.provider.AlarmClock
 import android.provider.ContactsContract
 import android.provider.MediaStore
+import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -208,8 +209,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            tts?.language = Locale("en", "IN")
-            tts?.setSpeechRate(1.16f)
+            EvaHelpers.applyBestNeuralVoice(tts)
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
                     isSpeaking = true
@@ -421,6 +421,55 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
         if (cmd.contains("volume mute")) { adjustVolume("mute"); respond("Volume mute kar diya Boss."); return }
         if (cmd.contains("volume kam") || cmd.contains("volume down")) { adjustVolume("down"); respond("Volume kam kar diya Boss."); return }
         if (cmd.contains("volume zyada") || cmd.contains("volume up")) { adjustVolume("up"); respond("Volume badha diya Boss."); return }
+        if (cmd.contains("weather") || cmd.contains("mausam") || cmd.contains("temperature")) {
+            CoroutineScope(Dispatchers.IO).launch {
+                val w = EvaHelpers.fetchWeatherSync(this@EvaFloatingService)
+                withContext(Dispatchers.Main) { respond(w) }
+            }; return
+        }
+        if (cmd.contains("good morning")) {
+            CoroutineScope(Dispatchers.IO).launch {
+                val bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+                val bat = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                val time = SimpleDateFormat("hh:mm a, dd MMM", Locale.getDefault()).format(Date())
+                val w = EvaHelpers.fetchWeatherSync(this@EvaFloatingService)
+                withContext(Dispatchers.Main) { respond("Good morning Boss! Abhi $time hai, battery $bat percent hai. $w") }
+            }; return
+        }
+        if (cmd.contains("note save karo") || cmd.startsWith("note ")) {
+            val content = userText.replace(Regex("(?i)note save karo|ki|note"), "").trim()
+            if (content.isNotEmpty()) { EvaHelpers.saveNote(this, content); respond("Note save kar liya Boss.") }
+            else respond("Kya note save karna hai Boss?"); return
+        }
+        if (cmd.contains("mere notes padho") || cmd.contains("read notes")) {
+            respond(EvaHelpers.readNotes(this)); return
+        }
+        if (cmd.contains("notes clear") || cmd.contains("note delete")) {
+            EvaHelpers.clearNotes(this); respond("Saare notes clear kar diye Boss."); return
+        }
+        if (cmd.contains("naye messages") || cmd.contains("notification padho")) {
+            val msgs = synchronized(EvaNotificationListener.recentMessages) { EvaNotificationListener.recentMessages.toList() }
+            if (msgs.isEmpty()) respond("Abhi koi naya message nahi aaya hai Boss.")
+            else respond("Latest messages hain: " + msgs.take(3).joinToString(". ")); return
+        }
+        if (cmd.contains("emergency help") || cmd.contains("sos")) {
+            respond(EvaHelpers.sendEmergencySos(this)); return
+        }
+        if (cmd.contains("phone silent")) { respond(EvaHelpers.setRingerMode(this, "silent")); return }
+        if (cmd.contains("phone vibrate")) { respond(EvaHelpers.setRingerMode(this, "vibrate")); return }
+        if (cmd.contains("phone ring") || cmd.contains("phone normal")) { respond(EvaHelpers.setRingerMode(this, "normal")); return }
+        if (cmd.contains("wifi") || cmd.contains("wi-fi")) {
+            startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            respond("Wi-Fi settings khol di Boss."); return
+        }
+        if (cmd.contains("bluetooth")) {
+            startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            respond("Bluetooth settings khol di Boss."); return
+        }
+        if (cmd.contains("brightness")) {
+            startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            respond("Display brightness settings khol di Boss."); return
+        }
         askGemini(userText)
     }
 
@@ -469,6 +518,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
                 - Camera: {"action":"camera","reply":"Hinglish confirmation"}
                 - Call: {"action":"call","target":"number or contact name","reply":"Hinglish confirmation"}
                 - SMS: {"action":"sms","target":"number or contact name","message":"text","reply":"Hinglish confirmation"}
+                - WhatsApp: {"action":"whatsapp","target":"number or contact name","message":"text","reply":"Hinglish confirmation"}
                 - Chat: {"action":"chat","reply":"short natural Hinglish reply"}
             """.trimIndent()
 
@@ -563,6 +613,14 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
                     } else respond("Contact '$target' nahi mila Boss.")
                 }
                 "sms" -> respond(sendSmsDirect(obj.optString("target", ""), obj.optString("message", "")))
+                "whatsapp" -> {
+                    val target = obj.optString("target", "")
+                    val msg = obj.optString("message", "")
+                    val digits = target.replace(Regex("[^0-9+]"), "")
+                    val num = if (digits.length >= 10) digits else findContactPhone(target)?.second
+                    if (!num.isNullOrBlank()) { EvaHelpers.openWhatsApp(this, num, msg); respond(reply) }
+                    else respond("Contact '$target' nahi mila Boss.")
+                }
                 else -> respond(reply)
             }
         } catch (_: Exception) {

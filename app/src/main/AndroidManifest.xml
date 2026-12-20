@@ -23,8 +23,12 @@
         </intent>
     </queries>
 
+        <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+
     <application
         android:allowBackup="true"
+        android:icon="@drawable/ic_eva_icon"
+        android:roundIcon="@drawable/ic_eva_icon"
         android:label="Eva AI"
         android:theme="@style/Theme.Eva">
 
@@ -41,5 +45,13 @@
             android:name=".EvaFloatingService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+        <service
+            android:name=".EvaNotificationListener"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

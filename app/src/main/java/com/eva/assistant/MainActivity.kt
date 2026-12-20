@@ -59,7 +59,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.parseColor("#38BDF8"))
         })
         titleCol.addView(TextView(this).apply {
-            text = "QUANTUM CORE ASSISTANT • V3.3 HINGLISH"
+            text = "QUANTUM CORE ASSISTANT • V4.0 PRO"
             textSize = 10f
             letterSpacing = 0.08f
             setTextColor(Color.parseColor("#94A3B8"))
@@ -119,6 +119,21 @@ class MainActivity : AppCompatActivity() {
             prefs.edit().putBoolean(showTranscriptPref, next).apply()
             Toast.makeText(this, if (next) "Transcript ON" else "Transcript OFF", Toast.LENGTH_SHORT).show()
             recreate()
+        })
+
+        panel.addView(makeActionBtn("NOTIFICATION READER ACCESS", "#0D1B30", "#A855F7") {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        })
+        panel.addView(makeActionBtn("SET EMERGENCY SOS NUMBER", "#2A1215", "#F97316") {
+            val et = EditText(this).apply {
+                hint = "Emergency Mobile Number"
+                setText(prefs.getString("sos_number", "9340680264"))
+            }
+            AlertDialog.Builder(this).setTitle("Emergency SOS Number").setView(et)
+                .setPositiveButton("Save") { _, _ ->
+                    prefs.edit().putString("sos_number", et.text.toString().trim()).apply()
+                    Toast.makeText(this, "SOS Number Saved!", Toast.LENGTH_SHORT).show()
+                }.setNegativeButton("Cancel", null).show()
         })
 
         val apiCard = LinearLayout(this).apply {
@@ -182,10 +197,11 @@ class MainActivity : AppCompatActivity() {
 
         root.addView(TextView(this).apply {
             text = "Created by: Dipak  •  9340680264\nEmail: dipakkumargiri07@gmail.com"
-            textSize = 10f
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#64748B"))
-            setPadding(0, 18.dp(), 0, 8.dp())
+            setTextColor(Color.parseColor("#94A3B8"))
+            setPadding(0, 20.dp(), 0, 12.dp())
         })
 
         setContentView(ScrollView(this).apply {
