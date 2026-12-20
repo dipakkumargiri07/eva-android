@@ -3,7 +3,9 @@ package com.eva.assistant
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.annotation.SuppressLint
 import android.location.Location
+import android.location.LocationManager
 import android.provider.CalendarContract
 import org.json.JSONArray
 import org.json.JSONObject
@@ -12,9 +14,23 @@ import java.util.Calendar
 object EvaSmartTools {
     private const val PREFS = "EvaPrefs"
 
+    @SuppressLint("MissingPermission")
+    private fun getLastLoc(ctx: Context): Location? {
+        return try {
+            val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            val providers = lm.getProviders(true)
+            var best: Location? = null
+            for (prov in providers) {
+                val l = lm.getLastKnownLocation(prov) ?: continue
+                if (best == null || l.accuracy < best.accuracy) best = l
+            }
+            best
+        } catch (_: Exception) { null }
+    }
+
     // --- 11. Location-Based Reminders ---
     fun savePlace(ctx: Context, name: String): String {
-        val loc = EvaHelpers.getBestLocation(ctx) ?: return "Boss, GPS location nahi mil rahi. Location ON check karein."
+        val loc = getLastLoc(ctx) ?: return "Boss, GPS location nahi mil rahi. Location ON check karein."
         val key = name.trim().lowercase()
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val obj = try { JSONObject(p.getString("eva_places", "{}")) } catch (_: Exception) { JSONObject() }
@@ -35,7 +51,7 @@ object EvaSmartTools {
     }
 
     fun checkLocationReminders(ctx: Context): String? {
-        val loc = EvaHelpers.getBestLocation(ctx) ?: return null
+        val loc = getLastLoc(ctx) ?: return null
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val places = try { JSONObject(p.getString("eva_places", "{}")) } catch (_: Exception) { return null }
         val arr = try { JSONArray(p.getString("eva_loc_rems", "[]")) } catch (_: Exception) { return null }

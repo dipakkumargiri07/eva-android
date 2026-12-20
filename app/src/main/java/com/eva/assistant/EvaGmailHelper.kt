@@ -67,6 +67,8 @@ object EvaGmailHelper {
         return lines
     }
 
+    fun fetchLatestEmails(ctx: Context): String = fetchLatestEmailsRaw(ctx).second
+
     fun fetchLatestEmailsRaw(ctx: Context): Pair<Boolean, String> {
         val email = getEmail(ctx)
         val pass = getPass(ctx)
