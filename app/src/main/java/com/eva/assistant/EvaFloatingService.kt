@@ -464,6 +464,32 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             }
         }
 
+        // === LIVE SCREEN CO-PILOT (REAL-TIME CONTEXT) ===
+        val isScreenReq = lowCmd.contains("screen padho") || lowCmd.contains("screen summary") ||
+            lowCmd.contains("screen analyze") || lowCmd.contains("screen par kya") ||
+            lowCmd.contains("ismein kya likha") || lowCmd.contains("isme kya likha") ||
+            lowCmd.contains("iska reply") || lowCmd.contains("smart reply") ||
+            lowCmd.contains("ismein kya risk")
+        if (isScreenReq) {
+            val snap = EvaScreenCoPilot.captureLiveScreenText()
+            if (snap == null || snap.text.isBlank()) {
+                respond("Boss, screen read nahi ho pa rahi. Ek baar Accessibility permission check kar lein.")
+            } else {
+                respond("Ek second Boss, screen analyze kar rahi hoon.")
+                val taskPrompt = if (lowCmd.contains("reply")) {
+                    "Neeche user ki current mobile screen (${snap.packageName}) ka text hai. Iska context samajh kar ek crisp, polite aur professional reply Hinglish/English mein suggest karo (sirf reply text, max 2-3 lines):
+
+${snap.text}"
+                } else {
+                    "Neeche user ki current mobile screen (${snap.packageName}) ka live text hai. User ka sawaal hai: '$userText'. Is screen ka short, clear 3-4 line Hinglish summary aur key points batao:
+
+${snap.text}"
+                }
+                askGemini(taskPrompt)
+            }
+            return
+        }
+
         // === SECOND BRAIN (LONG-TERM MEMORY) ===
         val isSaveMem = lowCmd.startsWith("yaad rakhna") || lowCmd.startsWith("note karo") ||
             lowCmd.contains("memory mein save") || lowCmd.contains("follow up save") ||
