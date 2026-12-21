@@ -464,6 +464,24 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             }
         }
 
+        // === MASTER ORCHESTRATOR (MULTI-AGENT BRAIN) ===
+        if (lowCmd.contains("jarvis status") || lowCmd.contains("system status") ||
+            lowCmd.contains("full briefing") || lowCmd.contains("mission control")) {
+            val status = EvaMasterOrchestrator.buildExecutiveStatus(this)
+            respond(status)
+            return
+        }
+
+        val isExplicitAgent = lowCmd.startsWith("ops agent") || lowCmd.startsWith("admin agent") ||
+            lowCmd.startsWith("research agent") || lowCmd.startsWith("trading agent") ||
+            lowCmd.startsWith("agent mode") || lowCmd.startsWith("master plan")
+        if (isExplicitAgent) {
+            val (role, orchestratedPrompt) = EvaMasterOrchestrator.buildOrchestratedPrompt(this, userText)
+            respond("${role.title} ko assign kar rahi hoon Boss.")
+            askGemini(orchestratedPrompt)
+            return
+        }
+
         // === AUTONOMOUS BACKGROUND WATCHDOG (PROACTIVE AI) ===
         if (lowCmd.contains("watchdog band") || lowCmd.contains("watchdog off")) {
             EvaWatchdog.isEnabled = false
