@@ -80,5 +80,6 @@
         </service>
 
             <receiver android:name=".EvaMarketAlertReceiver" android:exported="false" />
+            <receiver android:name=".EvaRoutineReceiver" android:exported="false" />
     </application>
 </manifest>

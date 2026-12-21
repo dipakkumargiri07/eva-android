@@ -464,6 +464,28 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             }
         }
 
+        // === AUTONOMOUS SCHEDULED ROUTINES (8 AM & 9 PM) ===
+        if (lowCmd.contains("routine on") || lowCmd.contains("routine chalu") ||
+            lowCmd.contains("daily briefing on") || lowCmd.contains("auto briefing chalu")) {
+            EvaRoutineScheduler.scheduleDailyRoutines(this)
+            respond("Done Boss, daily routines set kar di hain. Subah 8 baje Morning Briefing aur raat 9 baje Daily Wrap-up khud chalega.")
+            return
+        }
+        if (lowCmd.contains("routine band") || lowCmd.contains("routine off") ||
+            lowCmd.contains("daily briefing off") || lowCmd.contains("auto briefing band")) {
+            EvaRoutineScheduler.cancelDailyRoutines(this)
+            respond("Thik hai Boss, daily scheduled routines pause kar di hain.")
+            return
+        }
+        if (lowCmd.contains("morning briefing")) {
+            respond(EvaRoutineScheduler.buildMorningBriefing(this))
+            return
+        }
+        if (lowCmd.contains("night wrap") || lowCmd.contains("daily wrap")) {
+            respond(EvaRoutineScheduler.buildNightWrapUp(this))
+            return
+        }
+
         // === VISION & CAMERA CO-PILOT (PHOTOS, CHARTS & SCANNED PDFS) ===
         val isVisionReq = lowCmd.contains("photo ko analyze") || lowCmd.contains("photo padho") ||
             lowCmd.contains("chart ko analyze") || lowCmd.contains("chart padho") ||
