@@ -173,7 +173,7 @@ class MainActivity : AppCompatActivity() {
         panel.addView(makeActionBtn("VIEW NOTES & MEETINGS", "#0B2922", "#22C55E") {
             val allText = EvaMeetingNotes.getFormattedAllText(this)
             val tv = TextView(this).apply { text = allText; textSize = 13f; setPadding(40, 30, 40, 30); setTextIsSelectable(true) }
-            AlertDialog.Builder(this).setTitle("Saved Notes & Meetings").setView(ScrollView(this).apply { addView(tv) })
+            EvaRecorderVault.showVaultDialog(this); if (false) AlertDialog.Builder(this).setTitle("Saved Notes & Meetings").setView(ScrollView(this).apply { addView(tv) })
                 .setPositiveButton("Share") { _, _ ->
                     startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, allText), "Share Notes"))
                 }

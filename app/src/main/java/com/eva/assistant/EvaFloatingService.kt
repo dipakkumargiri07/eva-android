@@ -464,6 +464,33 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             }
         }
 
+        // === SMART MEETING & CALL RECORDER (SILENT MODE + VAULT) ===
+        val isCallRecStart = lowCmd.contains("call ko record") || lowCmd.contains("call record karo") ||
+            lowCmd.contains("call recording start") || lowCmd.contains("is call ko record")
+        val isMeetRecStart = lowCmd.contains("meeting mode active") || lowCmd.contains("meeting shuru") ||
+            lowCmd.contains("meeting suru") || lowCmd.contains("meeting start") ||
+            lowCmd.contains("recording start") || lowCmd.contains("record karo")
+        if (isCallRecStart || isMeetRecStart) {
+            val mode = if (isCallRecStart) "Call" else "Meeting"
+            val (ok, info) = EvaRecorderVault.startRecording(this, mode)
+            if (ok) {
+                val tip = if (mode == "Call") "Speakerphone on rakhein taaki dono side clear record ho." else "Main silent mode mein sab record kar rahi hoon."
+                respond("$mode recording start kar di hai Boss. $tip Khatam hone par 'recording stop karo' bol dein.")
+            } else {
+                respond(info)
+            }
+            return
+        }
+
+        val isRecStop = lowCmd.contains("meeting khatam") || lowCmd.contains("meeting band") ||
+            lowCmd.contains("meeting stop") || lowCmd.contains("recording band") ||
+            lowCmd.contains("recording stop") || lowCmd.contains("call recording stop")
+        if (isRecStop && EvaRecorderVault.isRecording) {
+            val (_, msg, _) = EvaRecorderVault.stopAndSave(this)
+            respond(msg)
+            return
+        }
+
         // === MASTER ORCHESTRATOR (MULTI-AGENT BRAIN) ===
         if (lowCmd.contains("jarvis status") || lowCmd.contains("system status") ||
             lowCmd.contains("full briefing") || lowCmd.contains("mission control")) {
