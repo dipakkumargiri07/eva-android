@@ -86,6 +86,7 @@ class EvaNotificationListener : NotificationListenerService() {
         val ex = sbn.notification?.extras ?: return
         val sender = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim() ?: return
         val text = ex.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim() ?: return
+        try { EvaWatchdog.onIncomingNotification(applicationContext, pkg, sender, text) } catch (_: Exception) {}
         if (sender.isEmpty() || text.isEmpty()) return
 
         synchronized(recentMessages) {

@@ -464,6 +464,64 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             }
         }
 
+        // === AUTONOMOUS BACKGROUND WATCHDOG (PROACTIVE AI) ===
+        if (lowCmd.contains("watchdog band") || lowCmd.contains("watchdog off")) {
+            EvaWatchdog.isEnabled = false
+            respond("Thik hai Boss, Background Watchdog pause kar diya hai.")
+            return
+        }
+        if (lowCmd.contains("watchdog on") || lowCmd.contains("watchdog chalu")) {
+            EvaWatchdog.isEnabled = true
+            respond("Background Watchdog active hai Boss, main urgent alerts par nazar rakhungi.")
+            return
+        }
+        if (lowCmd.contains("urgent alert") || lowCmd.contains("watchdog alert") ||
+            lowCmd.contains("koi urgent message") || lowCmd.contains("latest alert")) {
+            val recent = EvaWatchdog.getRecentAlerts(4)
+            if (recent.isEmpty()) {
+                respond("Boss, abhi tak koi urgent alert nahi aaya hai.")
+            } else {
+                val summary = recent.mapIndexed { i, a ->
+                    "Number ${i + 1}, ${a.appName} par ${a.sender}: ${a.message.take(70)}"
+                }.joinToString(". ")
+                respond("Boss, aapke ${recent.size} urgent alerts hain: $summary.")
+            }
+            return
+        }
+        if (lowCmd.contains("draft reply batao") || lowCmd.contains("draft padho")) {
+            val latest = EvaWatchdog.getLatestAlert()
+            if (latest == null) {
+                respond("Boss, abhi koi draft reply pending nahi hai.")
+            } else {
+                respond("${latest.sender} ke liye ready draft hai: ${latest.draftReply}")
+            }
+            return
+        }
+        if (lowCmd.contains("draft type karo") || lowCmd.contains("draft send karo")) {
+            val latest = EvaWatchdog.getLatestAlert()
+            if (latest == null) {
+                respond("Boss, koi draft reply ready nahi hai.")
+            } else if (lowCmd.contains("send")) {
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    val (ok, res) = EvaAutoExecutor.runSteps(
+                        this@EvaFloatingService,
+                        listOf(
+                            AutoStep("TYPE", latest.draftReply),
+                            AutoStep("WAIT", "400"),
+                            AutoStep("CLICK", "Send")
+                        )
+                    )
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        respond(if (ok) "Done Boss, draft reply type karke send kar diya." else "Boss, $res")
+                    }
+                }
+            } else {
+                val ok = EvaScreenCoPilot.typeIntoActiveField(latest.draftReply)
+                respond(if (ok) "Draft reply type kar diya Boss." else "Boss, screen par koi active text box nahi mila.")
+            }
+            return
+        }
+
         // === AUTONOMOUS CROSS-APP EXECUTION (TRUE PHONE CONTROL) ===
         if (lowCmd.startsWith("type karke send karo") || lowCmd.startsWith("likh kar send karo")) {
             val msg = userText.replace(Regex("(?i)^(type karke send karo|likh kar send karo)[:\s,-]*"), "").trim()
