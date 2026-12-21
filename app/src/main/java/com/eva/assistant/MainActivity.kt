@@ -48,7 +48,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var wakePillTv: TextView
     private lateinit var apiSubTv: TextView
     private lateinit var floatingSubTv: TextView
-    private lateinit var floatingTogglePill: TextView
+    private lateinit var floatingToggleSwitch: EvaToggleSwitch
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -129,6 +129,7 @@ class MainActivity : AppCompatActivity() {
             ).apply { bottomMargin = 12.dp() }
             setOnClickListener { toggleFloatingEva() }
         }
+        toggleCard.addView(EvaIconView(this, "power", "#38BDF8").apply { layoutParams = LinearLayout.LayoutParams(34.dp(), 34.dp()).apply { rightMargin = 12.dp() } })
         val toggleTextCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -146,26 +147,24 @@ class MainActivity : AppCompatActivity() {
         }
         toggleTextCol.addView(floatingSubTv)
 
-        floatingTogglePill = TextView(this).apply {
-            textSize = 11f
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(14.dp(), 6.dp(), 14.dp(), 6.dp())
+        floatingToggleSwitch = EvaToggleSwitch(this).apply {
+            layoutParams = LinearLayout.LayoutParams(52.dp(), 28.dp())
         }
         toggleCard.addView(toggleTextCol)
-        toggleCard.addView(floatingTogglePill)
+        toggleCard.addView(floatingToggleSwitch)
         root.addView(toggleCard)
 
         val gridRow1 = makeGridRow()
-        gridRow1.addView(makeGridCard("SECOND BRAIN", "Memory & 1-Tap JSON", "#18102B", "#A855F7") {
+        gridRow1.addView(makeGridCard("brain", "SECOND BRAIN & BACKUP", "Memory Graph • 1-Tap JSON", "#18102B", "#A855F7") {
             EvaBrainDashboard.showDashboard(this)
         })
-        gridRow1.addView(makeGridCard("MEETING VAULT", "Silent Audio & Notes", "#0A1F33", "#38BDF8") {
+        gridRow1.addView(makeGridCard("vault", "MEETING & CALL VAULT", "Silent Recorder • Vault Saved", "#0A1F33", "#38BDF8") {
             EvaRecorderVault.showVaultDialog(this)
         })
         root.addView(gridRow1)
 
         val gridRow2 = makeGridRow()
-        gridRow2.addView(makeGridCard("VISION CO-PILOT", "Analyze Photos & PDFs", "#0A222E", "#06B6D4") {
+        gridRow2.addView(makeGridCard("vision", "VISION CO-PILOT", "Analyze Photos & Charts", "#0A222E", "#06B6D4") {
             val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "*/*"
@@ -173,19 +172,19 @@ class MainActivity : AppCompatActivity() {
             }
             startActivityForResult(pick, 9091)
         })
-        gridRow2.addView(makeGridCard("DAILY ROUTINES", "8 AM Brief • 9 PM Wrap", "#241A0E", "#F59E0B") {
+        gridRow2.addView(makeGridCard("clock", "DAILY ROUTINES", "8 AM Brief • 9 PM Wrap", "#241A0E", "#F59E0B") {
             showRoutinesDialog()
         })
         root.addView(gridRow2)
 
         val gridRow3 = makeGridRow()
-        gridRow3.addView(makeGridCard("TO-DO & ALERTS", "Tasks & Reminders", "#21112E", "#E879F9") {
+        gridRow3.addView(makeGridCard("todo", "TO-DO & REMINDERS", "Tasks & Timed Reminders", "#21112E", "#E879F9") {
             showTodoDialog()
         })
-        val apiCard = makeGridCard("API GATEWAY", "Gemini Flash • Checking...", "#0A2420", "#10B981") {
+        val apiCard = makeGridCard("api", "API GATEWAY CONFIG", "Gemini 3.8 Flash • Active", "#0A2420", "#10B981") {
             showApiKeyDialog()
         }
-        apiSubTv = apiCard.getChildAt(1) as TextView
+        apiSubTv = (apiCard.getChildAt(1) as LinearLayout).getChildAt(1) as TextView
         gridRow3.addView(apiCard)
         root.addView(gridRow3)
 
@@ -199,9 +198,9 @@ class MainActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = 8.dp() }
         }
-        dock.addView(makeDockBtn("GMAIL") { showGmailDialog() })
-        dock.addView(makeDockBtn("PERMISSIONS") { showPermissionsHub() })
-        dock.addView(makeDockBtn("SETTINGS") { showSettingsHub() })
+        dock.addView(makeDockBtn("mail", "GMAIL") { showGmailDialog() })
+        dock.addView(makeDockBtn("shield", "PERMISSIONS") { showPermissionsHub() })
+        dock.addView(makeDockBtn("gear", "SETTINGS") { showSettingsHub() })
         root.addView(dock)
 
         root.addView(TextView(this).apply {
@@ -260,35 +259,49 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun makeGridCard(title: String, subtitle: String, fill: String, stroke: String, onClick: () -> Unit): LinearLayout {
+    private fun makeGridCard(icon: String, title: String, subtitle: String, fill: String, stroke: String, onClick: () -> Unit): LinearLayout {
         val d = resources.displayMetrics.density
         return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding((14 * d).toInt(), (14 * d).toInt(), (14 * d).toInt(), (14 * d).toInt())
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding((10 * d).toInt(), (12 * d).toInt(), (10 * d).toInt(), (12 * d).toInt())
             background = pillBg(fill, stroke, 14f)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 setMargins((4 * d).toInt(), 0, (4 * d).toInt(), 0)
             }
-            addView(TextView(this@MainActivity).apply {
-                text = title; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+            addView(EvaIconView(this@MainActivity, icon, stroke).apply {
+                layoutParams = LinearLayout.LayoutParams((28 * d).toInt(), (28 * d).toInt()).apply { rightMargin = (8 * d).toInt() }
             })
-            addView(TextView(this@MainActivity).apply {
-                text = subtitle; textSize = 11f; setTextColor(Color.parseColor("#94A3B8")); setPadding(0, (4 * d).toInt(), 0, 0)
+            val col = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            col.addView(TextView(this@MainActivity).apply {
+                text = title; textSize = 11.5f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
             })
+            col.addView(TextView(this@MainActivity).apply {
+                text = subtitle; textSize = 9.5f; setTextColor(Color.parseColor("#94A3B8")); setPadding(0, (2 * d).toInt(), 0, 0)
+            })
+            addView(col)
             setOnClickListener { onClick() }
         }
     }
 
-    private fun makeDockBtn(label: String, onClick: () -> Unit): TextView {
+    private fun makeDockBtn(icon: String, label: String, onClick: () -> Unit): LinearLayout {
         val d = resources.displayMetrics.density
-        return TextView(this).apply {
-            text = label; textSize = 11f; typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#E2E8F0")); gravity = Gravity.CENTER
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
             setPadding((6 * d).toInt(), (10 * d).toInt(), (6 * d).toInt(), (10 * d).toInt())
-            background = pillBg("#0D1B30", "#334155", 12f)
+            background = pillBg("#0D1B30", "#334155", 14f)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                setMargins((4 * d).toInt(), 0, (4 * d).toInt(), 0)
+                setMargins((3 * d).toInt(), 0, (3 * d).toInt(), 0)
             }
+            addView(EvaIconView(this@MainActivity, icon, "#94A3B8").apply {
+                layoutParams = LinearLayout.LayoutParams((16 * d).toInt(), (16 * d).toInt()).apply { rightMargin = (5 * d).toInt() }
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = label; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#E2E8F0"))
+            })
             setOnClickListener { onClick() }
         }
     }
@@ -304,17 +317,8 @@ class MainActivity : AppCompatActivity() {
         val hasKey = !prefs.getString(keyPref, "").isNullOrBlank()
         apiSubTv.text = if (hasKey) "Gemini Flash • Active" else "Key Missing • Tap"
         val isFloating = prefs.getBoolean(floatingActivePref, false)
-        if (isFloating) {
-            floatingSubTv.text = "TAP TO STOP • ACTIVE"
-            floatingTogglePill.text = "ON"
-            floatingTogglePill.setTextColor(Color.parseColor("#050A14"))
-            floatingTogglePill.background = pillBg("#38BDF8", "#38BDF8", 14f)
-        } else {
-            floatingSubTv.text = "TAP TO START • STANDBY"
-            floatingTogglePill.text = "OFF"
-            floatingTogglePill.setTextColor(Color.parseColor("#94A3B8"))
-            floatingTogglePill.background = pillBg("#1E293B", "#475569", 14f)
-        }
+        floatingToggleSwitch.isOn = isFloating
+        floatingSubTv.text = if (isFloating) "TAP TO TOGGLE • ACTIVE" else "TAP TO TOGGLE • STANDBY"
     }
 
     private fun toggleFloatingEva() {
