@@ -464,6 +464,27 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             }
         }
 
+        // === TRUE HANDS-FREE WAKE WORD ("HEY EVA") ===
+        if (lowCmd.contains("wake word on") || lowCmd.contains("hands free on") ||
+            lowCmd.contains("hey eva chalu") || lowCmd.contains("wake word chalu")) {
+            val ok = EvaWakeWordEngine.start(
+                this,
+                onWakeOnly = { respond("Ji Boss, boliye.") },
+                onCommand = { cmd -> processCommand(cmd) }
+            )
+            respond(
+                if (ok) "Hands-free Wake Word active hai Boss. Ab aap bina tap kiye 'Hey Eva' bolkar command de sakte hain."
+                else "Boss, is device par SpeechRecognizer available nahi hai."
+            )
+            return
+        }
+        if (lowCmd.contains("wake word band") || lowCmd.contains("wake word off") ||
+            lowCmd.contains("hands free off") || lowCmd.contains("hands free band")) {
+            EvaWakeWordEngine.stop()
+            respond("Thik hai Boss, hands-free Wake Word pause kar diya hai.")
+            return
+        }
+
         // === SECOND BRAIN DASHBOARD & JSON BACKUP ===
         if (lowCmd.contains("backup banao") || lowCmd.contains("backup save") || lowCmd.contains("json backup")) {
             val (_, msg) = EvaBrainDashboard.exportBackupJson(this)
