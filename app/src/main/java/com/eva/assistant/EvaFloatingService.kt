@@ -464,6 +464,20 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             }
         }
 
+        // === ZERO-TOUCH CONTACT-TO-WHATSAPP PIPELINE ===
+        val waRegex = Regex("(?i)^(?:eva\\s+)?(.+?)\\s+ko\\s+whatsapp\\s+(?:karo|bhejo|send\\s+karo|message\\s+karo)(?:\\s+ki)?\\s+(.+)$")
+        val waMatch = waRegex.find(userText.trim())
+        if (waMatch != null) {
+            val contactName = waMatch.groupValues[1].trim()
+            val waMsg = waMatch.groupValues[2].trim()
+            if (contactName.isNotBlank() && waMsg.isNotBlank()) {
+                EvaWhatsAppPipeline.sendWhatsAppToContact(this, contactName, waMsg, true) { status ->
+                    respond(status)
+                }
+                return
+            }
+        }
+
         // === AUTONOMOUS SCHEDULED ROUTINES (8 AM & 9 PM) ===
         if (lowCmd.contains("routine on") || lowCmd.contains("routine chalu") ||
             lowCmd.contains("daily briefing on") || lowCmd.contains("auto briefing chalu")) {
