@@ -542,7 +542,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
 
         // === AUTONOMOUS CROSS-APP EXECUTION (TRUE PHONE CONTROL) ===
         if (lowCmd.startsWith("type karke send karo") || lowCmd.startsWith("likh kar send karo")) {
-            val msg = userText.replace(Regex("(?i)^(type karke send karo|likh kar send karo)[:\s,-]*"), "").trim()
+            val msg = userText.replace(Regex("(?i)^(type karke send karo|likh kar send karo)[:\\s,-]*"), "").trim()
             if (msg.isNotBlank()) {
                 kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
                     val (ok, res) = EvaAutoExecutor.runSteps(
@@ -562,7 +562,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
         }
 
         if (lowCmd.startsWith("type karo") || lowCmd.startsWith("likho ")) {
-            val msg = userText.replace(Regex("(?i)^(type karo|likho)[:\s,-]*"), "").trim()
+            val msg = userText.replace(Regex("(?i)^(type karo|likho)[:\\s,-]*"), "").trim()
             if (msg.isNotBlank()) {
                 val ok = EvaScreenCoPilot.typeIntoActiveField(msg)
                 respond(if (ok) "Type kar diya Boss." else "Boss, screen par koi active text box nahi mila.")
@@ -571,7 +571,7 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
         }
 
         if (lowCmd.startsWith("click karo") || lowCmd.startsWith("tap karo") || lowCmd.startsWith("dabao ")) {
-            val btn = userText.replace(Regex("(?i)^(click karo|tap karo|dabao)[:\s,-]*"), "").trim()
+            val btn = userText.replace(Regex("(?i)^(click karo|tap karo|dabao)[:\\s,-]*"), "").trim()
             if (btn.isNotBlank()) {
                 val ok = EvaScreenCoPilot.clickByText(btn)
                 respond(if (ok) "$btn par click kar diya Boss." else "Boss, screen par '$btn' button nahi mila.")
@@ -615,13 +615,9 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             } else {
                 respond("Ek second Boss, screen analyze kar rahi hoon.")
                 val taskPrompt = if (lowCmd.contains("reply")) {
-                    "Neeche user ki current mobile screen (${snap.packageName}) ka text hai. Iska context samajh kar ek crisp, polite aur professional reply Hinglish/English mein suggest karo (sirf reply text, max 2-3 lines):
-
-${snap.text}"
+                    "Neeche user ki current mobile screen (${snap.packageName}) ka text hai. Iska context samajh kar ek crisp, polite aur professional reply Hinglish/English mein suggest karo (sirf reply text, max 2-3 lines):\n\n${snap.text}"
                 } else {
-                    "Neeche user ki current mobile screen (${snap.packageName}) ka live text hai. User ka sawaal hai: '$userText'. Is screen ka short, clear 3-4 line Hinglish summary aur key points batao:
-
-${snap.text}"
+                    "Neeche user ki current mobile screen (${snap.packageName}) ka live text hai. User ka sawaal hai: '$userText'. Is screen ka short, clear 3-4 line Hinglish summary aur key points batao:\n\n${snap.text}"
                 }
                 askGemini(taskPrompt)
             }
@@ -634,7 +630,7 @@ ${snap.text}"
             lowCmd.contains("yaad rakhna ki") || lowCmd.startsWith("save karo")
         if (isSaveMem) {
             val cleaned = userText
-                .replace(Regex("(?i)^(eva\s+)?(yaad rakhna(\s+ki)?|note karo|save karo|follow up save karo|memory mein save karo)[:\s,-]*"), "")
+                .replace(Regex("(?i)^(eva\\s+)?(yaad rakhna(\\s+ki)?|note karo|save karo|follow up save karo|memory mein save karo)[:\\s,-]*"), "")
                 .trim()
             if (cleaned.isNotBlank()) {
                 val cat = if (lowCmd.contains("follow") || lowCmd.contains("pending") || lowCmd.contains("kal ") || lowCmd.contains("call ") || lowCmd.contains("meeting")) "followup" else "fact"
