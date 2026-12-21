@@ -285,6 +285,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, 20.dp(), 0, 12.dp())
         })
 
+        panel.addView(EvaBrainDashboard.createDashboardButton(this))
         setContentView(ScrollView(this).apply {
             setBackgroundColor(Color.parseColor("#050A14"))
             addView(root)

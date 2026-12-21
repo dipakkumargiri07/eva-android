@@ -464,6 +464,13 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             }
         }
 
+        // === SECOND BRAIN DASHBOARD & JSON BACKUP ===
+        if (lowCmd.contains("backup banao") || lowCmd.contains("backup save") || lowCmd.contains("json backup")) {
+            val (_, msg) = EvaBrainDashboard.exportBackupJson(this)
+            respond("Done Boss, $msg")
+            return
+        }
+
         // === ZERO-TOUCH CONTACT-TO-WHATSAPP PIPELINE ===
         val waRegex = Regex("(?i)^(?:eva\\s+)?(.+?)\\s+ko\\s+whatsapp\\s+(?:karo|bhejo|send\\s+karo|message\\s+karo)(?:\\s+ki)?\\s+(.+)$")
         val waMatch = waRegex.find(userText.trim())
