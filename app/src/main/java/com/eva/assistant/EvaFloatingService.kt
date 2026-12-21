@@ -464,6 +464,68 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             }
         }
 
+        // === AUTONOMOUS CROSS-APP EXECUTION (TRUE PHONE CONTROL) ===
+        if (lowCmd.startsWith("type karke send karo") || lowCmd.startsWith("likh kar send karo")) {
+            val msg = userText.replace(Regex("(?i)^(type karke send karo|likh kar send karo)[:\s,-]*"), "").trim()
+            if (msg.isNotBlank()) {
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    val (ok, res) = EvaAutoExecutor.runSteps(
+                        this@EvaFloatingService,
+                        listOf(
+                            AutoStep("TYPE", msg),
+                            AutoStep("WAIT", "400"),
+                            AutoStep("CLICK", "Send")
+                        )
+                    )
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        respond(if (ok) "Done Boss, type karke send kar diya." else "Boss, $res")
+                    }
+                }
+                return
+            }
+        }
+
+        if (lowCmd.startsWith("type karo") || lowCmd.startsWith("likho ")) {
+            val msg = userText.replace(Regex("(?i)^(type karo|likho)[:\s,-]*"), "").trim()
+            if (msg.isNotBlank()) {
+                val ok = EvaScreenCoPilot.typeIntoActiveField(msg)
+                respond(if (ok) "Type kar diya Boss." else "Boss, screen par koi active text box nahi mila.")
+                return
+            }
+        }
+
+        if (lowCmd.startsWith("click karo") || lowCmd.startsWith("tap karo") || lowCmd.startsWith("dabao ")) {
+            val btn = userText.replace(Regex("(?i)^(click karo|tap karo|dabao)[:\s,-]*"), "").trim()
+            if (btn.isNotBlank()) {
+                val ok = EvaScreenCoPilot.clickByText(btn)
+                respond(if (ok) "$btn par click kar diya Boss." else "Boss, screen par '$btn' button nahi mila.")
+                return
+            }
+        }
+
+        if (lowCmd.startsWith("auto open ") && lowCmd.contains(" aur type karo ")) {
+            val afterOpen = userText.substringAfter("open ", "").trim()
+            val appPart = afterOpen.substringBefore(" aur type karo ", "").trim()
+            val textPart = afterOpen.substringAfter(" aur type karo ", "").trim()
+            if (appPart.isNotBlank() && textPart.isNotBlank()) {
+                respond("Thik hai Boss, $appPart khol kar type kar rahi hoon.")
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    val (ok, res) = EvaAutoExecutor.runSteps(
+                        this@EvaFloatingService,
+                        listOf(
+                            AutoStep("OPEN_APP", appPart),
+                            AutoStep("WAIT", "2200"),
+                            AutoStep("TYPE", textPart)
+                        )
+                    )
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        respond(if (ok) "Done Boss, $appPart mein type kar diya." else "Boss, $res")
+                    }
+                }
+                return
+            }
+        }
+
         // === LIVE SCREEN CO-PILOT (REAL-TIME CONTEXT) ===
         val isScreenReq = lowCmd.contains("screen padho") || lowCmd.contains("screen summary") ||
             lowCmd.contains("screen analyze") || lowCmd.contains("screen par kya") ||
