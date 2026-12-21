@@ -464,6 +464,47 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             }
         }
 
+        // === SECOND BRAIN (LONG-TERM MEMORY) ===
+        val isSaveMem = lowCmd.startsWith("yaad rakhna") || lowCmd.startsWith("note karo") ||
+            lowCmd.contains("memory mein save") || lowCmd.contains("follow up save") ||
+            lowCmd.contains("yaad rakhna ki") || lowCmd.startsWith("save karo")
+        if (isSaveMem) {
+            val cleaned = userText
+                .replace(Regex("(?i)^(eva\s+)?(yaad rakhna(\s+ki)?|note karo|save karo|follow up save karo|memory mein save karo)[:\s,-]*"), "")
+                .trim()
+            if (cleaned.isNotBlank()) {
+                val cat = if (lowCmd.contains("follow") || lowCmd.contains("pending") || lowCmd.contains("kal ") || lowCmd.contains("call ") || lowCmd.contains("meeting")) "followup" else "fact"
+                EvaSecondBrain.saveMemory(this, cleaned, category = cat)
+                respond("Done Boss, maine Second Brain mein save kar liya: $cleaned")
+                return
+            }
+        }
+
+        val isPendingReq = lowCmd.contains("pending follow") || lowCmd.contains("pending kaam") ||
+            lowCmd.contains("follow up list") || lowCmd.contains("kya pending hai")
+        if (isPendingReq) {
+            val items = EvaSecondBrain.getPendingFollowUps(this, 6)
+            if (items.isEmpty()) {
+                respond("Boss, abhi koi pending follow-up save nahi hai.")
+            } else {
+                val summary = items.mapIndexed { idx, m -> "Number ${idx + 1}, ${m.content}" }.joinToString(". ")
+                respond("Boss, aapke ${items.size} pending follow-ups hain: $summary.")
+            }
+            return
+        }
+
+        val isDoneReq = (lowCmd.contains("done") || lowCmd.contains("complete") || lowCmd.contains("ho gaya")) &&
+            (lowCmd.contains("follow") || lowCmd.contains("kaam") || lowCmd.contains("task") || lowCmd.contains("mark"))
+        if (isDoneReq) {
+            val updated = EvaSecondBrain.markDoneByKeyword(this, userText)
+            if (updated > 0) {
+                respond("Done Boss, maine us follow-up ko complete mark kar diya hai.")
+            } else {
+                respond("Boss, is naam ka koi open follow-up nahi mila.")
+            }
+            return
+        }
+
         val isBriefingReq = lowCmd.contains("aaj ki news") || lowCmd.contains("news batao") ||
             lowCmd.contains("morning briefing") || lowCmd.contains("forex news") ||
             lowCmd.contains("red folder") || lowCmd.contains("gold news") ||
@@ -681,6 +722,8 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun askGemini(prompt: String) {
+        val memCtx = EvaSecondBrain.buildContextForPrompt(this, prompt)
+        val prompt = if (memCtx.isNotBlank()) "$memCtx\nUser Query: $prompt" else prompt
         val apiKey = getSharedPreferences(prefsName, Context.MODE_PRIVATE).getString(keyPref, "") ?: ""
         if (apiKey.isEmpty()) { respond("Boss, pehle Gemini API Key save kar dijiye."); return }
         orbView.setState(SiriOrbView.State.THINKING)
