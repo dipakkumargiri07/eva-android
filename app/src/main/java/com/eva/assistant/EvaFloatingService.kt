@@ -464,6 +464,20 @@ class EvaFloatingService : Service(), TextToSpeech.OnInitListener {
             }
         }
 
+        // === VISION & CAMERA CO-PILOT (PHOTOS, CHARTS & SCANNED PDFS) ===
+        val isVisionReq = lowCmd.contains("photo ko analyze") || lowCmd.contains("photo padho") ||
+            lowCmd.contains("chart ko analyze") || lowCmd.contains("chart padho") ||
+            lowCmd.contains("image analyze") || lowCmd.contains("vision mode") ||
+            lowCmd.contains("notice ka summary") || lowCmd.contains("is photo") ||
+            lowCmd.contains("is chart")
+        if (isVisionReq) {
+            respond("Ek second Boss, screen ki image analyze kar rahi hoon.")
+            EvaVisionCoPilot.analyzeLiveScreenImage(this, userText) { visionReply ->
+                respond(visionReply)
+            }
+            return
+        }
+
         // === SMART MEETING & CALL RECORDER (SILENT MODE + VAULT) ===
         val isCallRecStart = lowCmd.contains("call ko record") || lowCmd.contains("call record karo") ||
             lowCmd.contains("call recording start") || lowCmd.contains("is call ko record")
