@@ -885,9 +885,9 @@ ${snap.text}"
         askGemini("Summarize these unread notifications in 1 short Hinglish sentence for Boss:\n$digest")
     }
 
-    private fun askGemini(prompt: String) {
-        val memCtx = EvaSecondBrain.buildContextForPrompt(this, prompt)
-        val prompt = if (memCtx.isNotBlank()) "$memCtx\nUser Query: $prompt" else prompt
+    private fun askGemini(rawPrompt: String) {
+        val memCtx = EvaSecondBrain.buildContextForPrompt(this, rawPrompt)
+        val prompt = if (memCtx.isNotBlank()) "$memCtx\nUser Query: $rawPrompt" else rawPrompt
         val apiKey = getSharedPreferences(prefsName, Context.MODE_PRIVATE).getString(keyPref, "") ?: ""
         if (apiKey.isEmpty()) { respond("Boss, pehle Gemini API Key save kar dijiye."); return }
         orbView.setState(SiriOrbView.State.THINKING)
