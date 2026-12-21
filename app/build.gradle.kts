@@ -15,6 +15,15 @@ android {
         versionName = "1.0"
     }
 
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("eva-debug.p12")
+            storePassword = "evapass123"
+            keyAlias = "eva"
+            keyPassword = "evapass123"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
