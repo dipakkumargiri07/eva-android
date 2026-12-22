@@ -24,7 +24,7 @@ class EvaDeepScanView(context: Context) : View(context) {
     private val pMatrix = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.MONOSPACE }
     private val pMatrixHead = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.MONOSPACE; isFakeBoldText = true }
     private val pGlass = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.parseColor("#E60D1322") }
-    private val pBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f }
+    private val pBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3.5f }
     private val pGaugeTrack = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.parseColor("#1A00F0FF") }
     private val pGaugeArc = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val pTicks = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#4400F0FF") }
@@ -32,7 +32,7 @@ class EvaDeepScanView(context: Context) : View(context) {
     private val pTextBig = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
     private val pTextCyan = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#00E5FF"); textAlign = Paint.Align.CENTER; typeface = Typeface.MONOSPACE }
     private val pTextMuted = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#94A3B8"); textAlign = Paint.Align.CENTER; typeface = Typeface.MONOSPACE }
-    private val pIcon = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f }
+    private val pIcon = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3.5f }
 
     init {
         setLayerType(LAYER_TYPE_HARDWARE, null)
@@ -141,7 +141,7 @@ class EvaDeepScanView(context: Context) : View(context) {
         pGaugeTrack.strokeWidth = 6f * d
         c.drawArc(rectGauge, -90f, 360f, false, pGaugeTrack)
 
-        pGaugeArc.strokeWidth = 6.5f * d
+        pGaugeArc.strokeWidth = 8f * d; pGaugeArc.setShadowLayer(16f, 0f, 0f, Color.parseColor("#00F0FF"))
         pGaugeArc.shader = SweepGradient(gaugeCx, gaugeCy,
             intArrayOf(Color.parseColor("#00F0FF"), Color.parseColor("#A855F7"), Color.parseColor("#EC4899"), Color.parseColor("#00F0FF")), null
         )
