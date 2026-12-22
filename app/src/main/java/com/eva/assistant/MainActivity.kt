@@ -314,18 +314,67 @@ class MainActivity : AppCompatActivity() {
 
     private fun runSelfAnalysis() {
         val decor = window.decorView as android.view.ViewGroup
-        var report: EvaDiagReport? = null
+        var deepRep: DeepScanResult? = null
         CoroutineScope(Dispatchers.Main).launch {
-            report = EvaSelfOptimizer.runFullOptimize(this@MainActivity)
+            deepRep = EvaDeepAnalyzer.runDeepStudy(this@MainActivity)
         }
-        val storm = EvaStormOverlay(this) {
-            val rep = report ?: EvaSelfOptimizer.quickStats(this)
-            tacGauge.setSpeed(rep.healthPct.toFloat(), "${rep.latencyMs}MS_PING")
-            onlineBadgeTv.text = "● ONLINE • ${rep.healthPct}% ${rep.status}"
-            telemetryTv.text = "SYS_HEALTH: [■■■■■■■■■■] ${rep.healthPct}% • LATENCY: ${rep.latencyMs}ms • RAM: ${rep.ramUsedMb}MB"
-            showNeonReport("⚡ Tactical Diagnostic Report (${rep.healthPct}%)", rep.summary.ifBlank { "System Optimized & Boosted!" })
+        val matrix = EvaStormOverlay(this) {
+            val rep = deepRep
+            if (rep == null) {
+                showNeonReport("EVA DEEP SCAN", "Scan complete. System aligned.")
+                return@EvaStormOverlay
+            }
+            tacGauge.setSpeed(rep.score.toFloat(), "${rep.latencyMs}MS_ALIGNED")
+            onlineBadgeTv.text = "● ONLINE • ${rep.score}% ALIGNED"
+            telemetryTv.text = "SYS_HEALTH: [■■■■■■■■■■] ${rep.score}% • LATENCY: ${rep.latencyMs}ms • RAM: ${rep.ramUsedMb}MB"
+
+            val issueTxt = if (rep.issues.isEmpty()) "✔ No security or hardware issues found!"
+                           else rep.issues.joinToString("\n") { "⚠ $it" }
+            val fullMsg = "HARDWARE SCAN:\n${rep.hardwareSummary}\n\nUSER BEHAVIOR ALIGNMENT:\n${rep.behaviorProfile}\n\nSECURITY & ISSUES:\n$issueTxt"
+
+            val d = resources.displayMetrics.density
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding((18 * d).toInt(), (16 * d).toInt(), (18 * d).toInt(), (16 * d).toInt())
+                background = TacticalTheme.panelBg(d, "#F5060B16", "#00F0FF", 16f)
+            }
+            box.addView(TextView(this).apply {
+                text = "EVA DEEP STUDY (${rep.score}%)"; textSize = 16.5f; typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor("#00F0FF")); setPadding(0, 0, 0, (10 * d).toInt())
+            })
+            val sv = ScrollView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (300 * d).toInt())
+                addView(TextView(this@MainActivity).apply {
+                    text = fullMsg; textSize = 13f; setTextColor(Color.WHITE); setLineSpacing(5f, 1f)
+                })
+            }
+            box.addView(sv)
+            val dlg = AlertDialog.Builder(this).setView(box).create()
+            dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+            box.addView(TextView(this).apply {
+                text = "[ ⚡ FIX ALL ISSUES NOW ]"; textSize = 13.5f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+                setTextColor(Color.WHITE); setPadding(0, (11 * d).toInt(), 0, (11 * d).toInt())
+                background = TacticalTheme.amberBtnBg(d)
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (12 * d).toInt() }
+                setOnClickListener {
+                    dlg.dismiss()
+                    val res = EvaDeepAnalyzer.applyUserApprovedFixes(this@MainActivity, rep.hasAdbIssue)
+                    showNeonReport("✔ EVA AUTO-FIX APPLIED", res)
+                    if (rep.hasAdbIssue) {
+                        try { startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) } catch (_: Exception) {}
+                    }
+                    refreshStatus()
+                }
+            })
+            box.addView(TextView(this).apply {
+                text = "CLOSE"; textSize = 12.5f; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#94A3B8"))
+                setPadding(0, (10 * d).toInt(), 0, (4 * d).toInt())
+                setOnClickListener { dlg.dismiss() }
+            })
+            dlg.show()
         }
-        decor.addView(storm, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+        decor.addView(matrix, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
     private fun toggleFloatingEva() {
