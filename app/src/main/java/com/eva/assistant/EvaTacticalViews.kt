@@ -37,7 +37,7 @@ class TacticalWaveView(context: Context) : View(context) {
 
     init { setLayerType(LAYER_TYPE_HARDWARE, null) }
 
-    override fun onDraw(c: Canvas) {
+    override fun onDraw(c: Canvas) { if (width <= 0 || height <= 0) return;
         val w = width.toFloat(); val h = height.toFloat(); val cy = h / 2f
         val alphas = intArrayOf(220, 140, 80)
         for (layer in 0..2) {
@@ -77,7 +77,7 @@ class TacticalGaugeView(context: Context) : View(context) {
         }
     }
 
-    override fun onDraw(c: Canvas) {
+    override fun onDraw(c: Canvas) { if (width <= 0 || height <= 0) return;
         val w = width.toFloat(); val h = height.toFloat()
         val cx = w / 2f; val cy = h / 2f; val r = minOf(w, h) * 0.43f
         val d = resources.displayMetrics.density
@@ -115,7 +115,7 @@ class TacticalGraphView(context: Context) : View(context) {
 
     init { setLayerType(LAYER_TYPE_HARDWARE, null) }
 
-    override fun onDraw(c: Canvas) {
+    override fun onDraw(c: Canvas) { if (width <= 0 || height <= 0) return;
         val w = width.toFloat(); val h = height.toFloat()
         for (i in 1..4) {
             c.drawLine(0f, h * i / 5f, w, h * i / 5f, pGrid)
@@ -143,7 +143,7 @@ class TacticalAmberToggle(context: Context) : View(context) {
     private val pThumb = Paint(Paint.ANTI_ALIAS_FLAG)
     private val pTxt = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
 
-    override fun onDraw(c: Canvas) {
+    override fun onDraw(c: Canvas) { if (width <= 0 || height <= 0) return;
         val w = width.toFloat(); val h = height.toFloat(); val r = h / 2f
         pBg.color = Color.parseColor("#111419")
         pStroke.color = if (isOn) Color.parseColor("#F59E0B") else Color.parseColor("#4B5563")
