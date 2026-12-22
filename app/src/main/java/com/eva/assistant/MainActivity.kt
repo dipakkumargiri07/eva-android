@@ -32,18 +32,12 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 class MainActivity : AppCompatActivity() {
+    private val prefsName = "EvaPrefs"; private val keyPref = "gemini_api_key"
+    private val showTranscriptPref = "show_transcript"; private val floatingActivePref = "eva_floating_active"
 
-    private val prefsName = "EvaPrefs"
-    private val keyPref = "gemini_api_key"
-    private val showTranscriptPref = "show_transcript"
-    private val floatingActivePref = "eva_floating_active"
-
-    private lateinit var orbView: EvaQuantumOrbView
-    private lateinit var statusPillTv: TextView
-    private lateinit var scanBannerTv: TextView
-    private lateinit var mainLedBar: EvaLedBarView
-    private lateinit var floatPillTv: TextView
-    private lateinit var apiSubTv: TextView
+    private lateinit var orbView: EvaQuantumOrbView; private lateinit var statusPillTv: TextView
+    private lateinit var scanBannerTv: TextView; private lateinit var mainLedBar: EvaLedBarView
+    private lateinit var floatPillTv: TextView; private lateinit var apiSubTv: TextView
 
     private lateinit var cpuTitleTv: TextView; private lateinit var cpuSubTv: TextView; private lateinit var cpuDetailTv: TextView; private lateinit var cpuMiniBar: EvaLedBarView
     private lateinit var ramSubTv: TextView; private lateinit var ramDetailTv: TextView; private lateinit var ramMiniBar: EvaLedBarView
@@ -52,15 +46,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var secSubTv: TextView; private lateinit var secDetailTv: TextView
     private lateinit var behavSubTv: TextView; private lateinit var behavDetailTv: TextView; private lateinit var behavSpinner: EvaArcSpinnerView
 
-    private var lastScan: DeepScanResult? = null
-    private var isScanRunning = false
+    private var lastScan: DeepScanResult? = null; private var isScanRunning = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        EvaWakeWordEngine.stop()
-        EvaVoiceBrain.init(this)
-
-        val dp = resources.displayMetrics.density
-        fun Int.dp() = (this * dp).toInt()
+        EvaWakeWordEngine.stop(); EvaVoiceBrain.init(this)
+        val dp = resources.displayMetrics.density; fun Int.dp() = (this * dp).toInt()
 
         val rootFrame = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#050810")) }
         val mainCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12.dp(), 14.dp(), 12.dp(), 10.dp()) }
@@ -72,96 +63,46 @@ class MainActivity : AppCompatActivity() {
         titleCol.addView(TextView(this).apply { text = "ACTIVE DEEP HARDWARE DIAGNOSTICS"; textSize = 8.5f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#94A3B8")) })
 
         val rightBadges = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
-        statusPillTv = TextView(this).apply {
-            text = "● ALIGNED • 99%"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#E0F2FE"))
-            setPadding(12.dp(), 5.dp(), 12.dp(), 5.dp()); background = EvaGlassFrame.pill(dp, glowCyan = true, radiusDp = 18f)
-            setOnClickListener { startLiveHardwareScan(true) }
-        }
-        floatPillTv = TextView(this).apply {
-            text = "◈ FLOATING ORB: ON"; textSize = 8.8f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#00F0FF"))
-            setPadding(11.dp(), 4.dp(), 11.dp(), 4.dp()); background = EvaGlassFrame.pill(dp, glowCyan = false, radiusDp = 14f)
-            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = 5.dp() }
-            setOnClickListener { toggleFloatingEva() }
-        }
-        rightBadges.addView(statusPillTv); rightBadges.addView(floatPillTv)
-        header.addView(titleCol); header.addView(rightBadges)
-        mainCol.addView(header)
+        statusPillTv = TextView(this).apply { text = "● ALIGNED • 99%"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#E0F2FE")); setPadding(12.dp(), 5.dp(), 12.dp(), 5.dp()); background = EvaGlassFrame.pill(dp, true, 18f); setOnClickListener { startLiveHardwareScan(true) } }
+        floatPillTv = TextView(this).apply { text = "◈ FLOATING ORB: ON"; textSize = 8.8f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#00F0FF")); setPadding(11.dp(), 4.dp(), 11.dp(), 4.dp()); background = EvaGlassFrame.pill(dp, false, 14f); layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = 5.dp() }; setOnClickListener { toggleFloatingEva() } }
+        rightBadges.addView(statusPillTv); rightBadges.addView(floatPillTv); header.addView(titleCol); header.addView(rightBadges); mainCol.addView(header)
 
-        mainCol.addView(TextView(this).apply {
-            text = "PROBING: CPU CLUSTERS • SWEEPING RAM • TESTING THERMALS • AUDITING ADB"
-            textSize = 7.6f; typeface = Typeface.MONOSPACE; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#94A3B8")); setPadding(2.dp(), 3.dp(), 2.dp(), 2.dp())
-        })
+        mainCol.addView(TextView(this).apply { text = "PROBING: CPU CLUSTERS • SWEEPING RAM • TESTING THERMALS • AUDITING ADB"; textSize = 7.6f; typeface = Typeface.MONOSPACE; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#94A3B8")); setPadding(2.dp(), 3.dp(), 2.dp(), 2.dp()) })
 
-        orbView = EvaQuantumOrbView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(-1, 246.dp())
-            setOnClickListener { startLiveHardwareScan(true) }
-        }
+        orbView = EvaQuantumOrbView(this).apply { layoutParams = LinearLayout.LayoutParams(-1, 246.dp()); setOnClickListener { startLiveHardwareScan(true) } }
         mainCol.addView(orbView)
-        val barRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = (-6).dp(); bottomMargin = 11.dp() }
-        }
+
+        val barRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = (-6).dp(); bottomMargin = 11.dp() } }
         barRow.addView(View(this).apply { setBackgroundColor(Color.parseColor("#7700F0FF")); layoutParams = LinearLayout.LayoutParams(0, (1.5f * dp).toInt(), 1f) })
-        val scanCapsule = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(13.dp(), 7.dp(), 13.dp(), 8.dp())
-            background = EvaGlassFrame.card(dp, isPurpleAccent = false, radiusDp = 11f)
-            setOnClickListener { startLiveHardwareScan(true) }
-        }
+        val scanCapsule = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(13.dp(), 7.dp(), 13.dp(), 8.dp()); background = EvaGlassFrame.card(dp, false, 11f); setOnClickListener { startLiveHardwareScan(true) } }
         scanBannerTv = TextView(this).apply { text = "⚡ RUN FULL SYSTEM SCAN • 99% OPTIMAL"; textSize = 9.5f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE); setPadding(0, 0, 0, 5.dp()) }
         mainLedBar = EvaLedBarView(this, 28, "#00F0FF").apply { progress = 0.99f; layoutParams = LinearLayout.LayoutParams(214.dp(), 6.dp()) }
-        scanCapsule.addView(scanBannerTv); scanCapsule.addView(mainLedBar)
-        barRow.addView(scanCapsule)
+        scanCapsule.addView(scanBannerTv); scanCapsule.addView(mainLedBar); barRow.addView(scanCapsule)
         barRow.addView(View(this).apply { setBackgroundColor(Color.parseColor("#7700F0FF")); layoutParams = LinearLayout.LayoutParams(0, (1.5f * dp).toInt(), 1f) })
         mainCol.addView(barRow)
+        val r1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 9.dp() } }
+        val c1 = buildCard(dp, "cpu", false, false, true); cpuTitleTv = c1.findViewWithTag("title"); cpuSubTv = c1.findViewWithTag("sub"); cpuDetailTv = c1.findViewWithTag("detail"); cpuMiniBar = c1.findViewWithTag("minibar"); (c1.layoutParams as LinearLayout.LayoutParams).rightMargin = (4.5f * dp).toInt()
+        val c2 = buildCard(dp, "ram", true, false, true); c2.findViewWithTag<TextView>("title").text = "RAM & MEMORY BENCHMARK"; ramSubTv = c2.findViewWithTag("sub"); ramDetailTv = c2.findViewWithTag("detail"); ramMiniBar = c2.findViewWithTag("minibar"); (c2.layoutParams as LinearLayout.LayoutParams).leftMargin = (4.5f * dp).toInt()
+        r1.addView(c1); r1.addView(c2); mainCol.addView(r1)
 
-        val gridRow1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 9.dp() } }
-        val cpuCard = buildHardwareCard(dp, "cpu", false, false, true)
-        cpuTitleTv = cpuCard.findViewWithTag("title"); cpuSubTv = cpuCard.findViewWithTag("sub"); cpuDetailTv = cpuCard.findViewWithTag("detail"); cpuMiniBar = cpuCard.findViewWithTag("minibar")
-        (cpuCard.layoutParams as LinearLayout.LayoutParams).rightMargin = 4.5f.dp()
-        val ramCard = buildHardwareCard(dp, "ram", true, false, true)
-        ramCard.findViewWithTag<TextView>("title").text = "RAM & MEMORY BENCHMARK"
-        ramSubTv = ramCard.findViewWithTag("sub"); ramDetailTv = ramCard.findViewWithTag("detail"); ramMiniBar = ramCard.findViewWithTag("minibar")
-        (ramCard.layoutParams as LinearLayout.LayoutParams).leftMargin = 4.5f.dp()
-        gridRow1.addView(cpuCard); gridRow1.addView(ramCard); mainCol.addView(gridRow1)
+        val r2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 9.dp() } }
+        val c3 = buildCard(dp, "storage", false, true, false); c3.findViewWithTag<TextView>("title").text = "STORAGE & CACHE MATRIX"; storageSubTv = c3.findViewWithTag("sub"); storageDetailTv = c3.findViewWithTag("detail"); storageSpinner = c3.findViewWithTag("spinner"); (c3.layoutParams as LinearLayout.LayoutParams).rightMargin = (4.5f * dp).toInt()
+        val c4 = buildCard(dp, "thermal", true, false, false); c4.findViewWithTag<TextView>("title").text = "BATTERY & THERMAL SENSORS"; thermalSubTv = c4.findViewWithTag("sub"); thermalDetailTv = c4.findViewWithTag("detail"); (c4.layoutParams as LinearLayout.LayoutParams).leftMargin = (4.5f * dp).toInt()
+        r2.addView(c3); r2.addView(c4); mainCol.addView(r2)
 
-        val gridRow2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 9.dp() } }
-        val storageCard = buildHardwareCard(dp, "storage", false, true, false)
-        storageCard.findViewWithTag<TextView>("title").text = "STORAGE & CACHE MATRIX"
-        storageSubTv = storageCard.findViewWithTag("sub"); storageDetailTv = storageCard.findViewWithTag("detail"); storageSpinner = storageCard.findViewWithTag("spinner")
-        (storageCard.layoutParams as LinearLayout.LayoutParams).rightMargin = 4.5f.dp()
-        val thermalCard = buildHardwareCard(dp, "thermal", true, false, false)
-        thermalCard.findViewWithTag<TextView>("title").text = "BATTERY & THERMAL SENSORS"
-        thermalSubTv = thermalCard.findViewWithTag("sub"); thermalDetailTv = thermalCard.findViewWithTag("detail")
-        (thermalCard.layoutParams as LinearLayout.LayoutParams).leftMargin = 4.5f.dp()
-        gridRow2.addView(storageCard); gridRow2.addView(thermalCard); mainCol.addView(gridRow2)
-        val gridRow3 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 11.dp() } }
-        val secCard = buildHardwareCard(dp, "shield", false, false, false)
-        secCard.findViewWithTag<TextView>("title").text = "SECURITY & ADB AUDIT"
-        secSubTv = secCard.findViewWithTag("sub"); secDetailTv = secCard.findViewWithTag("detail")
-        secCard.setOnClickListener { showAutoFixDialog() }
-        (secCard.layoutParams as LinearLayout.LayoutParams).rightMargin = 4.5f.dp()
-        val behavCard = buildHardwareCard(dp, "behavior", true, true, false)
-        behavCard.findViewWithTag<TextView>("title").text = "USER BEHAVIOR ALIGNMENT"
-        behavSubTv = behavCard.findViewWithTag("sub"); behavDetailTv = behavCard.findViewWithTag("detail"); behavSpinner = behavCard.findViewWithTag("spinner")
-        (behavCard.layoutParams as LinearLayout.LayoutParams).leftMargin = 4.5f.dp()
-        gridRow3.addView(secCard); gridRow3.addView(behavCard); mainCol.addView(gridRow3)
+        val r3 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 11.dp() } }
+        val c5 = buildCard(dp, "shield", false, false, false); c5.findViewWithTag<TextView>("title").text = "SECURITY & ADB AUDIT"; secSubTv = c5.findViewWithTag("sub"); secDetailTv = c5.findViewWithTag("detail"); c5.setOnClickListener { showAutoFixDialog() }; (c5.layoutParams as LinearLayout.LayoutParams).rightMargin = (4.5f * dp).toInt()
+        val c6 = buildCard(dp, "behavior", true, true, false); c6.findViewWithTag<TextView>("title").text = "USER BEHAVIOR ALIGNMENT"; behavSubTv = c6.findViewWithTag("sub"); behavDetailTv = c6.findViewWithTag("detail"); behavSpinner = c6.findViewWithTag("spinner"); (c6.layoutParams as LinearLayout.LayoutParams).leftMargin = (4.5f * dp).toInt()
+        r3.addView(c5); r3.addView(c6); mainCol.addView(r3)
 
-        val dock = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(8.dp(), 10.dp(), 8.dp(), 10.dp())
-            background = EvaGlassFrame.pill(dp, glowCyan = false, radiusDp = 24f)
-            layoutParams = LinearLayout.LayoutParams(-1, -2)
-        }
-        dock.addView(makeDockItem(dp, "mail", "Gmail", null) { showGmailDialog() })
-        dock.addView(makeDockItem(dp, "shield", "Permissions", null) { showPermissionsHub() })
-        val apiDock = makeDockItem(dp, "api", "API Gateway", "Gemini 2.5") { showApiKeyDialog() }
-        apiSubTv = apiDock.findViewWithTag("sub"); dock.addView(apiDock)
-        dock.addView(makeDockItem(dp, "gear", "Settings", null) { showSettingsHub() })
+        val dock = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(8.dp(), 10.dp(), 8.dp(), 10.dp()); background = EvaGlassFrame.pill(dp, false, 24f); layoutParams = LinearLayout.LayoutParams(-1, -2) }
+        dock.addView(makeDock(dp, "mail", "Gmail", null) { showGmailDialog() })
+        dock.addView(makeDock(dp, "shield", "Permissions", null) { showPermissionsHub() })
+        val apiD = makeDock(dp, "api", "API Gateway", "Gemini 2.5") { showApiKeyDialog() }; apiSubTv = apiD.findViewWithTag("sub"); dock.addView(apiD)
+        dock.addView(makeDock(dp, "gear", "Settings", null) { showSettingsHub() })
         mainCol.addView(dock)
 
-        mainCol.addView(TextView(this).apply {
-            text = "Created by: Dipak • 9340680264 • dipakkumargiri07@gmail.com"; textSize = 10f
-            typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#94A3B8")); setPadding(0, 9.dp(), 0, 2.dp())
-        })
+        mainCol.addView(TextView(this).apply { text = "Created by: Dipak • 9340680264 • dipakkumargiri07@gmail.com"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#94A3B8")); setPadding(0, 9.dp(), 0, 2.dp()) })
 
         rootFrame.addView(ScrollView(this).apply { isFillViewport = true; addView(mainCol) })
         setContentView(rootFrame)
@@ -171,50 +112,41 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.startForegroundService(this, Intent(this, EvaFloatingService::class.java))
             prefs.edit().putBoolean(floatingActivePref, true).apply()
         }
-        applyLiveHardwareSnapshot()
-        handleLaunchIntent(intent)
+        applySnapshot()
+        handleIntent(intent)
     }
 
-    private fun Float.dp(): Int = (this * resources.displayMetrics.density).toInt()
-    override fun onNewIntent(intent: Intent?) { super.onNewIntent(intent); if (intent != null) handleLaunchIntent(intent) }
-    private fun handleLaunchIntent(intent: Intent) {
+    override fun onNewIntent(intent: Intent?) { super.onNewIntent(intent); if (intent != null) handleIntent(intent) }
+    private fun handleIntent(intent: Intent) {
         if (intent.getStringExtra("eva_launch_mode") == "vision") {
-            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
-                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "image/*"))
-            }, 9091)
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"; putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "image/*")) }, 9091)
         }
     }
 
-    private fun buildHardwareCard(d: Float, icon: String, purple: Boolean, spin: Boolean, bar: Boolean): LinearLayout =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding((10 * d).toInt(), (9 * d).toInt(), (10 * d).toInt(), (9 * d).toInt())
-            background = EvaGlassFrame.card(d, isPurpleAccent = purple, radiusDp = 12f)
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-            val top = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            top.addView(EvaHudIconView(this@MainActivity, icon, if (purple) "#C084FC" else "#38BDF8").apply { layoutParams = LinearLayout.LayoutParams((21 * d).toInt(), (21 * d).toInt()).apply { rightMargin = (7 * d).toInt() } })
-            val titles = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
-            titles.addView(TextView(this@MainActivity).apply { tag = "title"; text = "UNIT"; textSize = 8.4f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE); maxLines = 1 })
-            titles.addView(TextView(this@MainActivity).apply { tag = "sub"; text = "SCANNING..."; textSize = 7.4f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#94A3B8")); maxLines = 1 })
-            top.addView(titles)
-            if (spin) top.addView(EvaArcSpinnerView(this@MainActivity).apply { tag = "spinner"; layoutParams = LinearLayout.LayoutParams((14 * d).toInt(), (14 * d).toInt()) })
-            addView(top)
-            val bot = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, (7 * d).toInt(), 0, 0) }
-            bot.addView(TextView(this@MainActivity).apply { tag = "detail"; text = "STATUS • [READY]"; textSize = 7.3f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#CBD5E1")); maxLines = 1; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
-            if (bar) bot.addView(EvaLedBarView(this@MainActivity, 7, if (purple) "#C084FC" else "#38BDF8").apply { tag = "minibar"; progress = 0.85f; layoutParams = LinearLayout.LayoutParams((38 * d).toInt(), (5 * d).toInt()) })
-            addView(bot)
-        }
+    private fun buildCard(d: Float, icon: String, purple: Boolean, spin: Boolean, bar: Boolean): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; setPadding((10 * d).toInt(), (9 * d).toInt(), (10 * d).toInt(), (9 * d).toInt()); background = EvaGlassFrame.card(d, purple, 12f); layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        val top = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        top.addView(EvaHudIconView(this@MainActivity, icon, if (purple) "#C084FC" else "#38BDF8").apply { layoutParams = LinearLayout.LayoutParams((21 * d).toInt(), (21 * d).toInt()).apply { rightMargin = (7 * d).toInt() } })
+        val tCol = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
+        tCol.addView(TextView(this@MainActivity).apply { tag = "title"; text = "UNIT"; textSize = 8.4f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE); maxLines = 1 })
+        tCol.addView(TextView(this@MainActivity).apply { tag = "sub"; text = "SCANNING..."; textSize = 7.4f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#94A3B8")); maxLines = 1 })
+        top.addView(tCol)
+        if (spin) top.addView(EvaArcSpinnerView(this@MainActivity).apply { tag = "spinner"; layoutParams = LinearLayout.LayoutParams((14 * d).toInt(), (14 * d).toInt()) })
+        addView(top)
+        val bot = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, (7 * d).toInt(), 0, 0) }
+        bot.addView(TextView(this@MainActivity).apply { tag = "detail"; text = "STATUS • [READY]"; textSize = 7.3f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#CBD5E1")); maxLines = 1; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+        if (bar) bot.addView(EvaLedBarView(this@MainActivity, 7, if (purple) "#C084FC" else "#38BDF8").apply { tag = "minibar"; progress = 0.85f; layoutParams = LinearLayout.LayoutParams((38 * d).toInt(), (5 * d).toInt()) })
+        addView(bot)
+    }
 
-    private fun makeDockItem(d: Float, icon: String, label: String, sub: String?, onClick: () -> Unit): LinearLayout =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-            addView(EvaHudIconView(this@MainActivity, icon, "#E2E8F0").apply { layoutParams = LinearLayout.LayoutParams((20 * d).toInt(), (20 * d).toInt()).apply { bottomMargin = (3 * d).toInt() } })
-            addView(TextView(this@MainActivity).apply { text = label; textSize = 9.5f; setTextColor(Color.parseColor("#E2E8F0")); gravity = Gravity.CENTER })
-            if (sub != null) addView(TextView(this@MainActivity).apply { tag = "sub"; text = sub; textSize = 7.5f; setTextColor(Color.parseColor("#38BDF8")); gravity = Gravity.CENTER })
-            setOnClickListener { onClick() }
-        }
-
-    private fun applyLiveHardwareSnapshot() {
+    private fun makeDock(d: Float, icon: String, label: String, sub: String?, onClick: () -> Unit): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        addView(EvaHudIconView(this@MainActivity, icon, "#E2E8F0").apply { layoutParams = LinearLayout.LayoutParams((20 * d).toInt(), (20 * d).toInt()).apply { bottomMargin = (3 * d).toInt() } })
+        addView(TextView(this@MainActivity).apply { text = label; textSize = 9.5f; setTextColor(Color.parseColor("#E2E8F0")); gravity = Gravity.CENTER })
+        if (sub != null) addView(TextView(this@MainActivity).apply { tag = "sub"; text = sub; textSize = 7.5f; setTextColor(Color.parseColor("#38BDF8")); gravity = Gravity.CENTER })
+        setOnClickListener { onClick() }
+    }
+    private fun applySnapshot() {
         val prefs = getSharedPreferences(prefsName, Context.MODE_PRIVATE)
         val s = EvaDeepAnalyzer.getLiveSnapshot(this).also { lastScan = it }
         orbView.isScanning = false; orbView.scanPct = s.score; orbView.statusMain = "HARDWARE HEALTH"; orbView.statusSub = "REAL-TIME DIAGNOSTICS ACTIVE"
@@ -230,24 +162,24 @@ class MainActivity : AppCompatActivity() {
         floatPillTv.setTextColor(if (isF) Color.parseColor("#00F0FF") else Color.parseColor("#94A3B8"))
         apiSubTv.text = if (!prefs.getString(keyPref, "").isNullOrBlank()) "Gemini 2.5" else "Key Missing"
     }
-    private fun startLiveHardwareScan(showFixDialog: Boolean) {
+
+    private fun startLiveHardwareScan(showFix: Boolean) {
         if (isScanRunning) return
-        isScanRunning = true; orbView.isScanning = true
-        storageSpinner.isCompleted = false; storageSpinner.invalidate(); behavSpinner.isCompleted = false; behavSpinner.invalidate()
-        var realSnap = EvaDeepAnalyzer.getLiveSnapshot(this)
-        CoroutineScope(Dispatchers.Main).launch { realSnap = EvaDeepAnalyzer.runDeepStudy(this@MainActivity); lastScan = realSnap }
-        ValueAnimator.ofInt(14, realSnap.score).apply {
+        isScanRunning = true; orbView.isScanning = true; storageSpinner.isCompleted = false; storageSpinner.invalidate(); behavSpinner.isCompleted = false; behavSpinner.invalidate()
+        var snap = EvaDeepAnalyzer.getLiveSnapshot(this)
+        CoroutineScope(Dispatchers.Main).launch { snap = EvaDeepAnalyzer.runDeepStudy(this@MainActivity); lastScan = snap }
+        ValueAnimator.ofInt(14, snap.score).apply {
             duration = 3200L; interpolator = DecelerateInterpolator()
             addUpdateListener { a ->
                 val p = a.animatedValue as Int; val step = ((p * 7) / 100).coerceIn(1, 7)
                 orbView.scanPct = p; orbView.statusMain = "SCANNING HARDWARE..."; orbView.statusSub = "STEP $step OF 7 • ANALYZING SYSTEM BLOCKS"
                 statusPillTv.text = "● SCANNING • $p%"; scanBannerTv.text = "⚡ SCANNING IN PROGRESS • $p% COMPLETE"; mainLedBar.progress = p / 100f
                 cpuDetailTv.text = "ANALYZING CORES • $p% [ACTIVE]"; cpuMiniBar.progress = p / 100f
-                storageDetailTv.text = "INDEXING CACHE • [SCANNING...]"; thermalDetailTv.text = "TEMPERATURE: %.1f°C [VERIFYING...]".format(realSnap.tempC)
+                storageDetailTv.text = "INDEXING CACHE • [SCANNING...]"; thermalDetailTv.text = "TEMPERATURE: %.1f°C [VERIFYING...]".format(snap.tempC)
                 secDetailTv.text = "CHECKING SECURITY • [AUDITING...]"; behavDetailTv.text = "BEHAVIOR MODEL • [SYNCING...]"
             }
             addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) { isScanRunning = false; applyLiveHardwareSnapshot(); if (showFixDialog) showAutoFixDialog() }
+                override fun onAnimationEnd(animation: Animator) { isScanRunning = false; applySnapshot(); if (showFix) showAutoFixDialog() }
             })
             start()
         }
@@ -263,11 +195,7 @@ class MainActivity : AppCompatActivity() {
         box.addView(TextView(this).apply {
             text = "⚡ APPLY AUTO-FIX & OPTIMIZE"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(Color.WHITE); setPadding(0, (12 * d).toInt(), 0, (12 * d).toInt())
             background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.parseColor("#CC00F0FF"), Color.parseColor("#CCA855F7"))).apply { setStroke((1.4f * d).toInt(), Color.parseColor("#00F0FF")); cornerRadius = 20f * d }
-            setOnClickListener {
-                dlg.dismiss(); showNeonReport("✔ EVA AUTO-FIX APPLIED", EvaDeepAnalyzer.applyUserApprovedFixes(this@MainActivity, s.hasAdbIssue))
-                if (s.hasAdbIssue) try { startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) } catch (_: Exception) {}
-                applyLiveHardwareSnapshot()
-            }
+            setOnClickListener { dlg.dismiss(); showNeonReport("✔ EVA AUTO-FIX APPLIED", EvaDeepAnalyzer.applyUserApprovedFixes(this@MainActivity, s.hasAdbIssue)); if (s.hasAdbIssue) try { startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) } catch (_: Exception) {}; applySnapshot() }
         })
         box.addView(TextView(this).apply { text = "CLOSE"; textSize = 12f; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#94A3B8")); setPadding(0, (10 * d).toInt(), 0, (2 * d).toInt()); setOnClickListener { dlg.dismiss() } })
         dlg.show()
@@ -276,18 +204,18 @@ class MainActivity : AppCompatActivity() {
     private fun toggleFloatingEva() {
         val prefs = getSharedPreferences(prefsName, Context.MODE_PRIVATE)
         if (prefs.getBoolean(floatingActivePref, false)) {
-            stopService(Intent(this, EvaFloatingService::class.java)); prefs.edit().putBoolean(floatingActivePref, false).apply(); applyLiveHardwareSnapshot()
+            stopService(Intent(this, EvaFloatingService::class.java)); prefs.edit().putBoolean(floatingActivePref, false).apply(); applySnapshot()
         } else {
             if (!Settings.canDrawOverlays(this)) { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))); return }
             val perms = mutableListOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.CAMERA, Manifest.permission.CALL_PHONE, Manifest.permission.READ_CONTACTS, Manifest.permission.SEND_SMS)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) perms.add(Manifest.permission.POST_NOTIFICATIONS)
             val missing = perms.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
             if (missing.isNotEmpty()) { ActivityCompat.requestPermissions(this, missing.toTypedArray(), 101); return }
-            ContextCompat.startForegroundService(this, Intent(this, EvaFloatingService::class.java)); prefs.edit().putBoolean(floatingActivePref, true).apply(); applyLiveHardwareSnapshot()
+            ContextCompat.startForegroundService(this, Intent(this, EvaFloatingService::class.java)); prefs.edit().putBoolean(floatingActivePref, true).apply(); applySnapshot()
         }
     }
 
-    override fun onResume() { super.onResume(); orbView.isAnimating = true; applyLiveHardwareSnapshot() }
+    override fun onResume() { super.onResume(); orbView.isAnimating = true; applySnapshot() }
     override fun onPause() { super.onPause(); orbView.isAnimating = false }
     private fun darkDialog() = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
 
@@ -299,8 +227,7 @@ class MainActivity : AppCompatActivity() {
         opts.forEachIndexed { idx, item ->
             box.addView(TextView(this).apply {
                 text = "▸  $item"; textSize = 13.5f; setTextColor(Color.WHITE); setPadding((12 * d).toInt(), (11 * d).toInt(), (12 * d).toInt(), (11 * d).toInt())
-                background = EvaGlassFrame.pill(d, false, 10f); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = (8 * d).toInt() }
-                setOnClickListener { dlg.dismiss(); onPick(idx) }
+                background = EvaGlassFrame.pill(d, false, 10f); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = (8 * d).toInt() }; setOnClickListener { dlg.dismiss(); onPick(idx) }
             })
         }
         dlg.show()
@@ -343,7 +270,7 @@ class MainActivity : AppCompatActivity() {
                 2 -> startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"; putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "image/*")) }, 9091)
                 3 -> showNeonReport("Daily Routine Briefing", EvaRoutineScheduler.buildMorningBriefing(this))
                 4 -> { prefs.edit().putBoolean(showTranscriptPref, !tx).apply(); Toast.makeText(this, if (!tx) "Transcript ON" else "Transcript OFF", Toast.LENGTH_SHORT).show() }
-                5 -> EvaCloudDrop.showConfigDialog(this) { applyLiveHardwareSnapshot() }
+                5 -> EvaCloudDrop.showConfigDialog(this) { applySnapshot() }
             }
         }
     }
@@ -351,7 +278,7 @@ class MainActivity : AppCompatActivity() {
     private fun showApiKeyDialog() {
         val prefs = getSharedPreferences(prefsName, Context.MODE_PRIVATE)
         val et = EditText(this).apply { hint = "Paste Gemini API Key"; setText(prefs.getString(keyPref, "")) }
-        darkDialog().setTitle("Gemini API Key").setView(et).setPositiveButton("Save") { _, _ -> prefs.edit().putString(keyPref, et.text.toString().trim()).apply(); applyLiveHardwareSnapshot() }.setNegativeButton("Cancel", null).show()
+        darkDialog().setTitle("Gemini API Key").setView(et).setPositiveButton("Save") { _, _ -> prefs.edit().putString(keyPref, et.text.toString().trim()).apply(); applySnapshot() }.setNegativeButton("Cancel", null).show()
     }
 
     @Deprecated("Deprecated in Java")
