@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.*
-import android.graphics.drawable.GradientDrawable
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Build
@@ -33,259 +32,230 @@ class MainActivity : AppCompatActivity() {
     private val showTranscriptPref = "show_transcript"
     private val floatingActivePref = "eva_floating_active"
 
-    private lateinit var ribbonWave: LiquidRibbonWaveView
-    private lateinit var speedGauge: SpatialSpeedGaugeView
-    private lateinit var glassToggle: SpatialGlassToggle
-    private lateinit var healthPillTv: TextView
-    private lateinit var ramCacheTv: TextView
+    private lateinit var tacWave: TacticalWaveView
+    private lateinit var tacGauge: TacticalGaugeView
+    private lateinit var tacGraph: TacticalGraphView
+    private lateinit var tacToggle: TacticalAmberToggle
+    private lateinit var onlineBadgeTv: TextView
+    private lateinit var telemetryTv: TextView
     private lateinit var floatingSubTv: TextView
-    private lateinit var dropSubTv: TextView
-    private lateinit var dropPillTv: TextView
-    private lateinit var heyEvaBtn: TextView
+    private lateinit var dropBadgeTv: TextView
+    private lateinit var apiDockSubTv: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val dp = resources.displayMetrics.density
         fun Int.dp() = (this * dp).toInt()
 
-        val frame = FrameLayout(this)
-        frame.addView(SpatialAuroraView(this).apply {
-            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-        })
-
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(14.dp(), 20.dp(), 14.dp(), 16.dp())
+            setBackgroundColor(Color.parseColor("#0B0D10"))
+            setPadding(12.dp(), 18.dp(), 12.dp(), 14.dp())
         }
 
         // === HEADER ===
         val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(4.dp(), 0, 4.dp(), 6.dp())
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(2.dp(), 0, 2.dp(), 8.dp())
         }
         val titleCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         titleCol.addView(TextView(this).apply {
-            text = "EVA AI"; textSize = 24f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+            text = "EVA AI"; textSize = 26f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#E5E7EB"))
         })
         titleCol.addView(TextView(this).apply {
-            text = "v6.5 SPATIAL ASSISTANT"; textSize = 11f; letterSpacing = 0.08f; setTextColor(Color.parseColor("#CBD5E1"))
+            text = "TACTICAL CORE • V6.5 PRO"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#F59E0B"))
         })
-        healthPillTv = TextView(this).apply {
-            text = "● 98% HEALTH • READY"; textSize = 10.5f; typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#E2E8F0")); setPadding(12.dp(), 6.dp(), 12.dp(), 6.dp())
-            background = glassBg("#33FFFFFF", "#66FFFFFF", 18f)
+        titleCol.addView(TextView(this).apply {
+            text = "DIAGNOSTIC & SELF-REPAIR PROTOCOL"; textSize = 9f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#9CA3AF"))
+        })
+        onlineBadgeTv = TextView(this).apply {
+            text = "● ONLINE • 98.4% OPTIMAL"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#F59E0B")); setPadding(10.dp(), 7.dp(), 10.dp(), 7.dp())
+            background = TacticalTheme.panelBg(dp, "#14181E", "#4B5563", 8f)
         }
-        header.addView(titleCol); header.addView(healthPillTv)
+        header.addView(titleCol); header.addView(onlineBadgeTv)
         root.addView(header)
 
-        // === LIQUID GLASS RIBBON WAVE ===
-        ribbonWave = LiquidRibbonWaveView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 92.dp()).apply { bottomMargin = 8.dp() }
+        // === TELEMETRY STRIP ===
+        telemetryTv = TextView(this).apply {
+            text = "SYS_HEALTH: [■■■■■■■■■□] 98% • LATENCY: 14ms • RAM: 132MB"
+            textSize = 9.5f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#D1D5DB"))
+            setPadding(2.dp(), 2.dp(), 2.dp(), 8.dp())
         }
-        root.addView(ribbonWave)
+        root.addView(telemetryTv)
 
-        // === ASYMMETRIC BENTO ROW ===
-        val bentoRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+        // === TACTICAL DIAGNOSTIC MONITOR PANEL ===
+        val diagPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(10.dp(), 12.dp(), 10.dp(), 12.dp())
+            background = TacticalTheme.panelBg(dp, "#14181F", "#4B5563", 12f)
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 10.dp() }
         }
-
-        // Left Tall Card: Self-Analysis & Boost
-        val leftBento = LinearLayout(this).apply {
+        val monitorRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 118.dp()).apply { bottomMargin = 10.dp() }
+        }
+        tacWave = TacticalWaveView(this).apply { layoutParams = LinearLayout.LayoutParams(0, 72.dp(), 0.9f) }
+        tacGauge = TacticalGaugeView(this).apply { layoutParams = LinearLayout.LayoutParams(116.dp(), 116.dp()) }
+        val graphCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(12.dp(), 14.dp(), 12.dp(), 14.dp())
-            background = glassBg("#26FFFFFF", "#4DFFFFFF", 18f)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.05f).apply { rightMargin = 5.dp() }
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.95f).apply { leftMargin = 6.dp() }
         }
-        leftBento.addView(TextView(this).apply {
-            text = "SELF-ANALYSIS & BOOST"; textSize = 11.5f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+        tacGraph = TacticalGraphView(this).apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 76.dp()) }
+        graphCol.addView(tacGraph)
+        graphCol.addView(TextView(this).apply {
+            text = "REAL-TIME SPEED OPTIMIZER"; textSize = 7.5f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#9CA3AF")); gravity = Gravity.CENTER; setPadding(0, 4.dp(), 0, 0)
         })
-        leftBento.addView(TextView(this).apply {
-            text = "Diagnose & optimize speed"; textSize = 9.5f; setTextColor(Color.parseColor("#CBD5E1")); gravity = Gravity.CENTER; setPadding(0, 2.dp(), 0, 6.dp())
-        })
-        speedGauge = SpatialSpeedGaugeView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(126.dp(), 118.dp())
-        }
-        leftBento.addView(speedGauge)
-        ramCacheTv = TextView(this).apply {
-            text = "RAM: -- • Cache: --"; textSize = 9.5f; setTextColor(Color.parseColor("#CBD5E1")); gravity = Gravity.CENTER; setPadding(0, 2.dp(), 0, 8.dp())
-        }
-        leftBento.addView(ramCacheTv)
-        leftBento.addView(TextView(this).apply {
-            text = "OPTIMIZE SYSTEM →"; textSize = 10.5f; typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#0F172A")); gravity = Gravity.CENTER
-            setPadding(12.dp(), 9.dp(), 12.dp(), 9.dp())
-            background = glassBg("#F1F5F9", "#FFFFFF", 18f)
+        monitorRow.addView(tacWave); monitorRow.addView(tacGauge); monitorRow.addView(graphCol)
+        diagPanel.addView(monitorRow)
+
+        diagPanel.addView(TextView(this).apply {
+            text = "[ ▶ RUN SELF-ANALYSIS & SPEED OPTIMIZE ]"
+            textSize = 11.5f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(10.dp(), 11.dp(), 10.dp(), 11.dp())
+            background = TacticalTheme.amberBtnBg(dp)
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             setOnClickListener { runSelfAnalysis() }
         })
-        bentoRow.addView(leftBento)
+        root.addView(diagPanel)
 
-        // Right Column: Floating Eva + PC Drop Sync
-        val rightCol = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.95f).apply { leftMargin = 5.dp() }
-        }
+        // === FLOATING EVA [TACTICAL PROTOCOL] ===
         val floatCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            setPadding(12.dp(), 14.dp(), 12.dp(), 14.dp())
-            background = glassBg("#26FFFFFF", "#4DFFFFFF", 18f)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 0.95f).apply { bottomMargin = 8.dp() }
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(14.dp(), 12.dp(), 14.dp(), 12.dp())
+            background = TacticalTheme.panelBg(dp, "#161A21", "#374151", 10f)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 9.dp() }
             setOnClickListener { toggleFloatingEva() }
         }
-        floatCard.addView(TextView(this).apply {
-            text = "FLOATING EVA"; textSize = 12.5f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
-        })
-        floatingSubTv = TextView(this).apply {
-            text = "Assistant: Standby"; textSize = 10f; setTextColor(Color.parseColor("#CBD5E1")); setPadding(0, 2.dp(), 0, 10.dp())
-        }
-        floatCard.addView(floatingSubTv)
-        glassToggle = SpatialGlassToggle(this).apply { layoutParams = LinearLayout.LayoutParams(78.dp(), 36.dp()) }
-        floatCard.addView(glassToggle)
-        rightCol.addView(floatCard)
+        val floatCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }
+        floatCol.addView(TextView(this).apply { text = "FLOATING EVA [TACTICAL PROTOCOL]"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
+        floatingSubTv = TextView(this).apply { text = "CORE SERVICE: STANDBY"; textSize = 10f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#F59E0B")); setPadding(0, 2.dp(), 0, 0) }
+        floatCol.addView(floatingSubTv)
+        tacToggle = TacticalAmberToggle(this).apply { layoutParams = LinearLayout.LayoutParams(68.dp(), 32.dp()) }
+        floatCard.addView(floatCol); floatCard.addView(tacToggle)
+        root.addView(floatCard)
 
-        val dropCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            setPadding(12.dp(), 14.dp(), 12.dp(), 14.dp())
-            background = glassBg("#26FFFFFF", "#4DFFFFFF", 18f)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.05f)
-            setOnClickListener { EvaCloudDrop.showDropDialog(this@MainActivity) }
-        }
-        dropCard.addView(EvaIconView(this, "overlay", "#E2E8F0").apply {
-            layoutParams = LinearLayout.LayoutParams(32.dp(), 32.dp()).apply { bottomMargin = 6.dp() }
-        })
-        dropCard.addView(TextView(this).apply {
-            text = "PC DROP SYNC"; textSize = 12.5f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
-        })
-        dropSubTv = TextView(this).apply {
-            text = "Cloud Bridge"; textSize = 10f; setTextColor(Color.parseColor("#CBD5E1")); setPadding(0, 2.dp(), 0, 8.dp())
-        }
-        dropCard.addView(dropSubTv)
-        dropPillTv = TextView(this).apply {
-            text = "● SETUP"; textSize = 9.5f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
-            setPadding(12.dp(), 4.dp(), 12.dp(), 4.dp()); background = glassBg("#33FFFFFF", "#55FFFFFF", 12f)
-        }
-        dropCard.addView(dropPillTv)
-        rightCol.addView(dropCard)
-
-        bentoRow.addView(rightCol)
-        root.addView(bentoRow)
-
-        // === 2x2 FROSTED GLASS TILES ===
-        val tileRow1 = LinearLayout(this).apply {
+        // === 2x2 TACTICAL GRID ===
+        val row1 = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 9.dp() }
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 8.dp() }
         }
-        tileRow1.addView(makeGlassTile("brain", "Second Brain", "Memory & 1-Tap JSON") { EvaBrainDashboard.showDashboard(this) })
-        tileRow1.addView(makeGlassTile("vault", "Meeting Vault", "Silent Audio & Notes") { EvaRecorderVault.showVaultDialog(this) })
-        root.addView(tileRow1)
+        val dropCard = makeTacCard("overlay", "PC DROP (CLOUD BRIDGE)", "Sync Laptop Files • Office LAN", "[ SETUP KEY ]") { EvaCloudDrop.showDropDialog(this) }
+        dropBadgeTv = dropCard.findViewWithTag("badge")
+        row1.addView(dropCard)
+        row1.addView(makeTacCard("clock", "DAILY ROUTINES", "Autonomous Briefs • 08:00 & 21:00", null) { showRoutinesDialog() })
+        root.addView(row1)
 
-        val tileRow2 = LinearLayout(this).apply {
+        val row2 = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 14.dp() }
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 8.dp() }
         }
-        tileRow2.addView(makeGlassTile("vision", "Vision Co-Pilot", "Analyze Photos & PDFs") {
-            val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
-                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "image/*"))
-            }
-            startActivityForResult(pick, 9091)
-        })
-        tileRow2.addView(makeGlassTile("clock", "Daily Routines", "8 AM Brief • 9 PM Wrap") { showRoutinesDialog() })
-        root.addView(tileRow2)
+        row2.addView(makeTacCard("brain", "SECOND BRAIN", "Memory Graph & Backup • 1-Tap JSON", null) { EvaBrainDashboard.showDashboard(this) })
+        row2.addView(makeTacCard("vault", "MEETING VAULT", "Silent Recorder & Audio Notes", null) { EvaRecorderVault.showVaultDialog(this) })
+        root.addView(row2)
 
-        // === FLOATING FROSTED GLASS DOCK + CENTER HEY EVA ORB ===
-        val dock = LinearLayout(this).apply {
+        // === FULL-WIDTH VISION CO-PILOT ===
+        val visionCard = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(8.dp(), 6.dp(), 8.dp(), 6.dp())
-            background = glassBg("#28FFFFFF", "#55FFFFFF", 28f)
+            setPadding(14.dp(), 12.dp(), 14.dp(), 12.dp())
+            background = TacticalTheme.panelBg(dp, "#161A21", "#374151", 10f)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 12.dp() }
+            setOnClickListener {
+                val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
+                    putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "image/*"))
+                }
+                startActivityForResult(pick, 9091)
+            }
+        }
+        visionCard.addView(EvaIconView(this, "vision", "#D1D5DB").apply { layoutParams = LinearLayout.LayoutParams(28.dp(), 28.dp()).apply { rightMargin = 12.dp() } })
+        val vCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        vCol.addView(TextView(this).apply { text = "VISION CO-PILOT"; textSize = 12.5f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
+        vCol.addView(TextView(this).apply { text = "Analyze Documents, Photos & PDFs"; textSize = 10f; setTextColor(Color.parseColor("#9CA3AF")) })
+        visionCard.addView(vCol)
+        root.addView(visionCard)
+
+        // === BOTTOM TACTICAL DOCK ===
+        val dock = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         }
-        dock.addView(makeDockItem("mail", "Gmail") { showGmailDialog() })
-        dock.addView(makeDockItem("shield", "Perms") { showPermissionsHub() })
-
-        heyEvaBtn = TextView(this).apply {
-            text = "Hey Eva"; textSize = 11.5f; typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#0F172A")); gravity = Gravity.CENTER
-            background = glassBg("#F8FAFC", "#FDBA74", 32f)
-            layoutParams = LinearLayout.LayoutParams(64.dp(), 64.dp()).apply { setMargins(4.dp(), 0, 4.dp(), 0) }
-            setOnClickListener { toggleWakeWord() }
-            setOnLongClickListener { showTodoDialog(); true }
-        }
-        dock.addView(heyEvaBtn)
-
-        dock.addView(makeDockItem("gear", "Settings") { showSettingsHub() })
-        dock.addView(makeDockItem("api", "API") { showApiKeyDialog() })
+        dock.addView(makeTacDock("mail", "[ GMAIL ]", null) { showGmailDialog() })
+        dock.addView(makeTacDock("shield", "[ PERMISSIONS ]", null) { showPermissionsHub() })
+        val apiDock = makeTacDock("api", "[ API GATEWAY ]", "Gemini 3.8 • Active") { showApiKeyDialog() }
+        apiDockSubTv = apiDock.findViewWithTag("sub")
+        dock.addView(apiDock)
+        dock.addView(makeTacDock("gear", "[ SETTINGS ]", null) { showSettingsHub() })
         root.addView(dock)
 
+        // === LARGER CREATOR INFORMATION FOOTER ===
         root.addView(TextView(this).apply {
-            text = "Created by: Dipak • 9340680264 • dipakkumargiri07@gmail.com"
-            textSize = 10.5f; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#94A3B8"))
-            setPadding(0, 12.dp(), 0, 6.dp())
+            text = "Created by: Dipak • 9340680264\ndipakkumargiri07@gmail.com"
+            textSize = 13.5f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#D1D5DB"))
+            setPadding(0, 14.dp(), 0, 8.dp())
+            setLineSpacing(4f, 1f)
         })
 
-        frame.addView(ScrollView(this).apply {
+        setContentView(ScrollView(this).apply {
+            setBackgroundColor(Color.parseColor("#0B0D10"))
             isFillViewport = true; addView(root)
         })
-        setContentView(frame)
         refreshStatus()
     }
 
     override fun onResume() {
         super.onResume()
-        ribbonWave.isAnimating = true; ribbonWave.invalidate()
+        tacWave.isAnimating = true; tacWave.invalidate()
+        tacGraph.isAnimating = true; tacGraph.invalidate()
         refreshStatus()
     }
 
     override fun onPause() {
         super.onPause()
-        ribbonWave.isAnimating = false
+        tacWave.isAnimating = false; tacGraph.isAnimating = false
     }
 
-    private fun glassBg(fill: String, stroke: String, radiusDp: Float): GradientDrawable {
-        val d = resources.displayMetrics.density
-        return GradientDrawable().apply {
-            setColor(Color.parseColor(fill))
-            setStroke((1.1f * d).toInt(), Color.parseColor(stroke))
-            cornerRadius = radiusDp * d
-        }
-    }
-
-    private fun makeGlassTile(icon: String, title: String, sub: String, onClick: () -> Unit): LinearLayout {
+    private fun makeTacCard(icon: String, title: String, sub: String, badge: String?, onClick: () -> Unit): LinearLayout {
         val d = resources.displayMetrics.density
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding((10 * d).toInt(), (11 * d).toInt(), (10 * d).toInt(), (11 * d).toInt())
-            background = glassBg("#26FFFFFF", "#4DFFFFFF", 16f)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins((4 * d).toInt(), 0, (4 * d).toInt(), 0) }
-            val iconBox = FrameLayout(this@MainActivity).apply {
-                background = glassBg("#22FFFFFF", "#44FFFFFF", 10f)
-                layoutParams = LinearLayout.LayoutParams((32 * d).toInt(), (32 * d).toInt()).apply { rightMargin = (8 * d).toInt() }
-                addView(EvaIconView(this@MainActivity, icon, "#F1F5F9").apply {
-                    layoutParams = FrameLayout.LayoutParams((20 * d).toInt(), (20 * d).toInt(), Gravity.CENTER)
+            background = TacticalTheme.panelBg(d, "#161A21", "#374151", 10f)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { setMargins((3 * d).toInt(), 0, (3 * d).toInt(), 0) }
+            addView(EvaIconView(this@MainActivity, icon, "#D1D5DB").apply { layoutParams = LinearLayout.LayoutParams((26 * d).toInt(), (26 * d).toInt()).apply { rightMargin = (8 * d).toInt() } })
+            val col = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }
+            col.addView(TextView(this@MainActivity).apply { text = title; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
+            col.addView(TextView(this@MainActivity).apply { text = sub; textSize = 9f; setTextColor(Color.parseColor("#9CA3AF")); setPadding(0, (2 * d).toInt(), 0, 0) })
+            if (badge != null) {
+                col.addView(TextView(this@MainActivity).apply {
+                    tag = "badge"; text = badge; textSize = 8.5f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#F59E0B"))
+                    setPadding((6 * d).toInt(), (2 * d).toInt(), (6 * d).toInt(), (2 * d).toInt())
+                    background = TacticalTheme.panelBg(d, "#26F59E0B", "#B45309", 4f)
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (5 * d).toInt() }
                 })
             }
-            addView(iconBox)
-            val col = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }
-            col.addView(TextView(this@MainActivity).apply { text = title; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
-            col.addView(TextView(this@MainActivity).apply { text = sub; textSize = 9.5f; setTextColor(Color.parseColor("#CBD5E1")) })
-            addView(col)
-            setOnClickListener { onClick() }
+            addView(col); setOnClickListener { onClick() }
         }
     }
 
-    private fun makeDockItem(icon: String, label: String, onClick: () -> Unit): LinearLayout {
+    private fun makeTacDock(icon: String, label: String, sub: String?, onClick: () -> Unit): LinearLayout {
         val d = resources.displayMetrics.density
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            setPadding(0, (4 * d).toInt(), 0, (4 * d).toInt())
-            addView(EvaIconView(this@MainActivity, icon, "#E2E8F0").apply { layoutParams = LinearLayout.LayoutParams((20 * d).toInt(), (20 * d).toInt()).apply { bottomMargin = (3 * d).toInt() } })
-            addView(TextView(this@MainActivity).apply { text = label; textSize = 9.5f; setTextColor(Color.parseColor("#E2E8F0")) })
+            setPadding((4 * d).toInt(), (9 * d).toInt(), (4 * d).toInt(), (9 * d).toInt())
+            background = TacticalTheme.panelBg(d, "#161A21", "#B45309", 8f)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { setMargins((3 * d).toInt(), 0, (3 * d).toInt(), 0) }
+            addView(EvaIconView(this@MainActivity, icon, "#D1D5DB").apply { layoutParams = LinearLayout.LayoutParams((18 * d).toInt(), (18 * d).toInt()).apply { bottomMargin = (4 * d).toInt() } })
+            addView(TextView(this@MainActivity).apply { text = label; textSize = 8.5f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#E5E7EB")); gravity = Gravity.CENTER })
+            if (sub != null) {
+                addView(TextView(this@MainActivity).apply { tag = "sub"; text = sub; textSize = 7.5f; setTextColor(Color.parseColor("#9CA3AF")); gravity = Gravity.CENTER })
+            }
             setOnClickListener { onClick() }
         }
     }
@@ -295,41 +265,28 @@ class MainActivity : AppCompatActivity() {
     private fun refreshStatus() {
         val prefs = getSharedPreferences(prefsName, Context.MODE_PRIVATE)
         val quick = EvaSelfOptimizer.quickStats(this)
-        speedGauge.setStats(quick.healthPct, quick.status, "Tap Optimize")
-        ramCacheTv.text = "RAM: ${quick.ramUsedMb}MB • Cache: %.1fMB".format(quick.cacheMb)
-        healthPillTv.text = "● ${quick.healthPct}% HEALTH • READY"
+        tacGauge.setSpeed(quick.healthPct.toFloat(), quick.status)
+        onlineBadgeTv.text = "● ONLINE • ${quick.healthPct}% OPTIMAL"
+        telemetryTv.text = "SYS_HEALTH: [■■■■■■■■■□] ${quick.healthPct}% • RAM: ${quick.ramUsedMb}MB • CACHE: %.1fMB".format(quick.cacheMb)
 
         val isFloating = prefs.getBoolean(floatingActivePref, false)
-        glassToggle.isOn = isFloating
-        floatingSubTv.text = if (isFloating) "Assistant: Active" else "Assistant: Standby"
+        tacToggle.isOn = isFloating
+        floatingSubTv.text = if (isFloating) "CORE SERVICE: ACTIVE" else "CORE SERVICE: STANDBY"
 
-        val dropOk = EvaCloudDrop.isConfigured(this)
-        dropSubTv.text = if (dropOk) "Cloud Bridge • Connected" else "Tap to Connect"
-        dropPillTv.text = if (dropOk) "● READY" else "● SETUP"
-
-        heyEvaBtn.text = if (EvaWakeWordEngine.isEnabled) "LIVE" else "Hey Eva"
+        dropBadgeTv.text = if (EvaCloudDrop.isConfigured(this)) "[ CONNECTED • READY ]" else "[ SETUP KEY ]"
+        val hasApi = !prefs.getString(keyPref, "").isNullOrBlank()
+        apiDockSubTv.text = if (hasApi) "Gemini 3.8 • Active" else "Key Missing"
     }
 
     private fun runSelfAnalysis() {
-        Toast.makeText(this, "Eva Self-Analysis & Optimize chal raha hai...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Tactical Self-Analysis chal raha hai...", Toast.LENGTH_SHORT).show()
         CoroutineScope(Dispatchers.Main).launch {
             val rep = EvaSelfOptimizer.runFullOptimize(this@MainActivity)
-            speedGauge.setStats(rep.healthPct, rep.status, "${rep.latencyMs}ms latency")
-            ramCacheTv.text = "RAM: ${rep.ramUsedMb}MB • Cache: %.1fMB".format(rep.cacheMb)
-            healthPillTv.text = "● ${rep.healthPct}% HEALTH • ${rep.latencyMs}ms"
-            darkDialog().setTitle("Eva Self-Analysis Report (${rep.healthPct}%)").setMessage(rep.summary).setPositiveButton("OK", null).show()
+            tacGauge.setSpeed(rep.healthPct.toFloat(), "${rep.latencyMs}MS_PING")
+            onlineBadgeTv.text = "● ONLINE • ${rep.healthPct}% ${rep.status}"
+            telemetryTv.text = "SYS_HEALTH: [■■■■■■■■■■] ${rep.healthPct}% • LATENCY: ${rep.latencyMs}ms • RAM: ${rep.ramUsedMb}MB"
+            darkDialog().setTitle("Tactical Diagnostic Report (${rep.healthPct}%)").setMessage(rep.summary).setPositiveButton("OK", null).show()
         }
-    }
-
-    private fun toggleWakeWord() {
-        if (EvaWakeWordEngine.isEnabled) {
-            EvaWakeWordEngine.stop()
-            Toast.makeText(this, "Hey Eva Wake Word Paused", Toast.LENGTH_SHORT).show()
-        } else {
-            val ok = EvaWakeWordEngine.start(this, onWakeOnly = { Toast.makeText(this, "Ji Boss, boliye!", Toast.LENGTH_SHORT).show() }, onCommand = {})
-            Toast.makeText(this, if (ok) "Hey Eva Hands-Free ACTIVE!" else "Mic permission/SpeechRecognizer check karein", Toast.LENGTH_SHORT).show()
-        }
-        refreshStatus()
     }
 
     private fun toggleFloatingEva() {
@@ -337,7 +294,7 @@ class MainActivity : AppCompatActivity() {
         if (prefs.getBoolean(floatingActivePref, false)) {
             stopService(Intent(this, EvaFloatingService::class.java))
             prefs.edit().putBoolean(floatingActivePref, false).apply()
-            Toast.makeText(this, "Eva band ho gayi Boss", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Eva Tactical Service Stopped", Toast.LENGTH_SHORT).show()
             refreshStatus()
         } else startEva()
     }
@@ -350,7 +307,7 @@ class MainActivity : AppCompatActivity() {
         if (missing.isNotEmpty()) { ActivityCompat.requestPermissions(this, missing.toTypedArray(), 101); return }
         ContextCompat.startForegroundService(this, Intent(this, EvaFloatingService::class.java))
         getSharedPreferences(prefsName, Context.MODE_PRIVATE).edit().putBoolean(floatingActivePref, true).apply()
-        Toast.makeText(this, "Eva v6.5 Spatial Core Active!", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Eva v6.5 Tactical Core Active!", Toast.LENGTH_SHORT).show()
         refreshStatus()
     }
 
@@ -423,11 +380,16 @@ class MainActivity : AppCompatActivity() {
     private fun showSettingsHub() {
         val prefs = getSharedPreferences(prefsName, Context.MODE_PRIVATE)
         val isTxOn = prefs.getBoolean(showTranscriptPref, true)
-        val opts = arrayOf(if (isTxOn) "Transcript Box: ON (Tap to Hide)" else "Transcript Box: OFF (Tap to Show)", "View Eva Learned Memory", "Configure PC Drop Cloud Keys", "View To-Do & Reminders")
+        val opts = arrayOf(if (isTxOn) "Transcript Box: ON (Tap to Hide)" else "Transcript Box: OFF (Tap to Show)", "Toggle Hey Eva Wake Word", "Configure PC Drop Cloud Keys", "View Eva Learned Memory", "View To-Do & Reminders")
         darkDialog().setTitle("System Settings").setItems(opts) { _, which ->
             when (which) {
                 0 -> { val n = !isTxOn; prefs.edit().putBoolean(showTranscriptPref, n).apply(); Toast.makeText(this, if (n) "Transcript ON" else "Transcript OFF", Toast.LENGTH_SHORT).show() }
                 1 -> {
+                    if (EvaWakeWordEngine.isEnabled) { EvaWakeWordEngine.stop(); Toast.makeText(this, "Hey Eva Paused", Toast.LENGTH_SHORT).show() }
+                    else { val ok = EvaWakeWordEngine.start(this, onWakeOnly = { Toast.makeText(this, "Ji Boss!", Toast.LENGTH_SHORT).show() }, onCommand = {}); Toast.makeText(this, if (ok) "Hey Eva ACTIVE!" else "Mic check karein", Toast.LENGTH_SHORT).show() }
+                }
+                2 -> EvaCloudDrop.showConfigDialog(this) { refreshStatus() }
+                3 -> {
                     val facts = EvaMemory.getAllFacts(this)
                     val txt = if (facts.isEmpty()) "Eva ne abhi koi personal memory save nahi ki hai." else facts.mapIndexed { i, f -> "${i + 1}. $f" }.joinToString("\n\n")
                     val tv = TextView(this).apply { text = txt; textSize = 13f; setTextColor(Color.WHITE); setPadding(40, 30, 40, 30); setTextIsSelectable(true) }
@@ -435,8 +397,7 @@ class MainActivity : AppCompatActivity() {
                         .setNeutralButton("Clear") { _, _ -> EvaMemory.clearAll(this); Toast.makeText(this, "Memory cleared", Toast.LENGTH_SHORT).show() }
                         .setNegativeButton("Close", null).show()
                 }
-                2 -> EvaCloudDrop.showConfigDialog(this) { refreshStatus() }
-                3 -> showTodoDialog()
+                4 -> showTodoDialog()
             }
         }.show()
     }
