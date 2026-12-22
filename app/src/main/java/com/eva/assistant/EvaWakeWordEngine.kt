@@ -1,6 +1,7 @@
 package com.eva.assistant
 
 import android.content.Context
+import android.media.AudioManager
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
