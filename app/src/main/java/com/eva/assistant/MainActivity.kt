@@ -189,7 +189,7 @@ class MainActivity : AppCompatActivity() {
         val s = lastScan ?: EvaDeepAnalyzer.getLiveSnapshot(this); val d = resources.displayMetrics.density
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((18 * d).toInt(), (16 * d).toInt(), (18 * d).toInt(), (16 * d).toInt()); background = EvaGlassFrame.card(d, false, 18f) }
         box.addView(TextView(this).apply { text = "EVA DEEP HARDWARE REPORT (${s.score}%)"; textSize = 15.5f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#00F0FF")); setPadding(0, 0, 0, (10 * d).toInt()) })
-        val rep = "• ${s.cpuTitle}: ${s.cpuDetail}\n• RAM: ${s.ramSub}\n• Storage: ${s.storageSub} (${s.storageDetail})\n• Thermal: %.1f°C • Battery ${s.batPct}%%\n• Security: ${s.securityDetail}\n• Behavior: ${s.behaviorSub}".format(s.tempC)
+        val rep = "• ${s.cpuTitle}: ${s.cpuDetail}\n• RAM: ${s.ramSub}\n• Storage: ${s.storageSub} (${s.storageDetail})\n• Thermal: ${"%.1f".format(s.tempC)}°C • Battery ${s.batPct}%\n• Security: ${s.securityDetail}\n• Behavior: ${s.behaviorSub}"
         box.addView(TextView(this).apply { text = rep; textSize = 12.5f; setTextColor(Color.WHITE); setLineSpacing(5f, 1f); setPadding(0, 0, 0, (14 * d).toInt()) })
         val dlg = AlertDialog.Builder(this).setView(box).create(); dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
         box.addView(TextView(this).apply {
@@ -206,16 +206,16 @@ class MainActivity : AppCompatActivity() {
         if (prefs.getBoolean(floatingActivePref, false)) {
             stopService(Intent(this, EvaFloatingService::class.java)); prefs.edit().putBoolean(floatingActivePref, false).apply(); applySnapshot()
         } else {
-            if (!Settings.canDrawOverlays(this)) { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))); return }
+            if (!Settings.canDrawOverlays(this)) { prefs.edit().putBoolean(floatingActivePref, true).apply(); startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))); return }
             val perms = mutableListOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.CAMERA, Manifest.permission.CALL_PHONE, Manifest.permission.READ_CONTACTS, Manifest.permission.SEND_SMS)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) perms.add(Manifest.permission.POST_NOTIFICATIONS)
             val missing = perms.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
-            if (missing.isNotEmpty()) { ActivityCompat.requestPermissions(this, missing.toTypedArray(), 101); return }
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 101) }
             ContextCompat.startForegroundService(this, Intent(this, EvaFloatingService::class.java)); prefs.edit().putBoolean(floatingActivePref, true).apply(); applySnapshot()
         }
     }
 
-    override fun onResume() { super.onResume(); orbView.isAnimating = true; applySnapshot() }
+    override fun onResume() { super.onResume(); orbView.isAnimating = true; val p = getSharedPreferences(prefsName, Context.MODE_PRIVATE); if (Settings.canDrawOverlays(this) && p.getBoolean(floatingActivePref, true)) { ContextCompat.startForegroundService(this, Intent(this, EvaFloatingService::class.java)); p.edit().putBoolean(floatingActivePref, true).apply() }; applySnapshot() }
     override fun onPause() { super.onPause(); orbView.isAnimating = false }
     private fun darkDialog() = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
 
