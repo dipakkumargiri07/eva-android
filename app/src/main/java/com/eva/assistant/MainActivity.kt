@@ -53,7 +53,6 @@ class MainActivity : AppCompatActivity() {
             setPadding(12.dp(), 18.dp(), 12.dp(), 14.dp())
         }
 
-        // === HEADER ===
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(2.dp(), 0, 2.dp(), 8.dp())
@@ -62,15 +61,9 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        titleCol.addView(TextView(this).apply {
-            text = "EVA AI"; textSize = 26f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#E5E7EB"))
-        })
-        titleCol.addView(TextView(this).apply {
-            text = "TACTICAL CORE • V6.5 PRO"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#F59E0B"))
-        })
-        titleCol.addView(TextView(this).apply {
-            text = "DIAGNOSTIC & SELF-REPAIR PROTOCOL"; textSize = 9f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#9CA3AF"))
-        })
+        titleCol.addView(TextView(this).apply { text = "EVA AI"; textSize = 26f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#E5E7EB")) })
+        titleCol.addView(TextView(this).apply { text = "TACTICAL CORE • V6.5 PRO"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#F59E0B")) })
+        titleCol.addView(TextView(this).apply { text = "DIAGNOSTIC & SELF-REPAIR PROTOCOL"; textSize = 9f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#9CA3AF")) })
         onlineBadgeTv = TextView(this).apply {
             text = "● ONLINE • 98.4% OPTIMAL"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor("#F59E0B")); setPadding(10.dp(), 7.dp(), 10.dp(), 7.dp())
@@ -79,7 +72,6 @@ class MainActivity : AppCompatActivity() {
         header.addView(titleCol); header.addView(onlineBadgeTv)
         root.addView(header)
 
-        // === TELEMETRY STRIP ===
         telemetryTv = TextView(this).apply {
             text = "SYS_HEALTH: [■■■■■■■■■□] 98% • LATENCY: 14ms • RAM: 132MB"
             textSize = 9.5f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#D1D5DB"))
@@ -87,10 +79,8 @@ class MainActivity : AppCompatActivity() {
         }
         root.addView(telemetryTv)
 
-        // === TACTICAL DIAGNOSTIC MONITOR PANEL ===
         val diagPanel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(10.dp(), 12.dp(), 10.dp(), 12.dp())
+            orientation = LinearLayout.VERTICAL; setPadding(10.dp(), 12.dp(), 10.dp(), 12.dp())
             background = TacticalTheme.panelBg(dp, "#14181F", "#4B5563", 12f)
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 10.dp() }
         }
@@ -106,23 +96,18 @@ class MainActivity : AppCompatActivity() {
         }
         tacGraph = TacticalGraphView(this).apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 76.dp()) }
         graphCol.addView(tacGraph)
-        graphCol.addView(TextView(this).apply {
-            text = "REAL-TIME SPEED OPTIMIZER"; textSize = 7.5f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#9CA3AF")); gravity = Gravity.CENTER; setPadding(0, 4.dp(), 0, 0)
-        })
+        graphCol.addView(TextView(this).apply { text = "REAL-TIME SPEED OPTIMIZER"; textSize = 7.5f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#9CA3AF")); gravity = Gravity.CENTER; setPadding(0, 4.dp(), 0, 0) })
         monitorRow.addView(tacWave); monitorRow.addView(tacGauge); monitorRow.addView(graphCol)
         diagPanel.addView(monitorRow)
-
         diagPanel.addView(TextView(this).apply {
             text = "[ ▶ RUN SELF-ANALYSIS & SPEED OPTIMIZE ]"
             textSize = 11.5f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            setPadding(10.dp(), 11.dp(), 10.dp(), 11.dp())
-            background = TacticalTheme.amberBtnBg(dp)
+            setPadding(10.dp(), 11.dp(), 10.dp(), 11.dp()); background = TacticalTheme.amberBtnBg(dp)
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             setOnClickListener { runSelfAnalysis() }
         })
         root.addView(diagPanel)
 
-        // === FLOATING EVA [TACTICAL PROTOCOL] ===
         val floatCard = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(14.dp(), 12.dp(), 14.dp(), 12.dp())
@@ -138,7 +123,6 @@ class MainActivity : AppCompatActivity() {
         floatCard.addView(floatCol); floatCard.addView(tacToggle)
         root.addView(floatCard)
 
-        // === 2x2 TACTICAL GRID ===
         val row1 = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 8.dp() }
@@ -157,7 +141,6 @@ class MainActivity : AppCompatActivity() {
         row2.addView(makeTacCard("vault", "MEETING VAULT", "Silent Recorder & Audio Notes", null) { EvaRecorderVault.showVaultDialog(this) })
         root.addView(row2)
 
-        // === FULL-WIDTH VISION CO-PILOT ===
         val visionCard = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(14.dp(), 12.dp(), 14.dp(), 12.dp())
@@ -178,7 +161,6 @@ class MainActivity : AppCompatActivity() {
         visionCard.addView(vCol)
         root.addView(visionCard)
 
-        // === BOTTOM TACTICAL DOCK ===
         val dock = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
@@ -191,20 +173,14 @@ class MainActivity : AppCompatActivity() {
         dock.addView(makeTacDock("gear", "[ SETTINGS ]", null) { showSettingsHub() })
         root.addView(dock)
 
-        // === LARGER CREATOR INFORMATION FOOTER ===
         root.addView(TextView(this).apply {
             text = "Created by: Dipak • 9340680264\ndipakkumargiri07@gmail.com"
-            textSize = 13.5f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#D1D5DB"))
-            setPadding(0, 14.dp(), 0, 8.dp())
-            setLineSpacing(4f, 1f)
+            textSize = 13.5f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#D1D5DB")); setPadding(0, 14.dp(), 0, 8.dp()); setLineSpacing(4f, 1f)
         })
 
         setContentView(ScrollView(this).apply {
-            setBackgroundColor(Color.parseColor("#0B0D10"))
-            isFillViewport = true; addView(root)
+            setBackgroundColor(Color.parseColor("#0B0D10")); isFillViewport = true; addView(root)
         })
         refreshStatus()
     }
@@ -268,11 +244,9 @@ class MainActivity : AppCompatActivity() {
         tacGauge.setSpeed(quick.healthPct.toFloat(), quick.status)
         onlineBadgeTv.text = "● ONLINE • ${quick.healthPct}% OPTIMAL"
         telemetryTv.text = "SYS_HEALTH: [■■■■■■■■■□] ${quick.healthPct}% • RAM: ${quick.ramUsedMb}MB • CACHE: %.1fMB".format(quick.cacheMb)
-
         val isFloating = prefs.getBoolean(floatingActivePref, false)
         tacToggle.isOn = isFloating
         floatingSubTv.text = if (isFloating) "CORE SERVICE: ACTIVE" else "CORE SERVICE: STANDBY"
-
         dropBadgeTv.text = if (EvaCloudDrop.isConfigured(this)) "[ CONNECTED • READY ]" else "[ SETUP KEY ]"
         val hasApi = !prefs.getString(keyPref, "").isNullOrBlank()
         apiDockSubTv.text = if (hasApi) "Gemini 3.8 • Active" else "Key Missing"
