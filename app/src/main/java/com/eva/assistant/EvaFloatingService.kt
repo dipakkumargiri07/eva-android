@@ -40,8 +40,8 @@ class EvaFloatingService : Service() {
         val notif = NotificationCompat.Builder(this, "eva_float_ch")
             .setContentTitle("Eva Quantum Core").setContentText("EVA • ACTIVE")
             .setSmallIcon(android.R.drawable.ic_dialog_info).setPriority(NotificationCompat.PRIORITY_LOW).build()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            try { startForeground(909, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try { startForeground(909, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) }
             catch (_: Exception) { startForeground(909, notif) }
         } else startForeground(909, notif)
 
