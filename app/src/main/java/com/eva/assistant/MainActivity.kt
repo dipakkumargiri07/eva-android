@@ -54,7 +54,6 @@ class MainActivity : AppCompatActivity() {
 
     private var lastScan: DeepScanResult? = null
     private var isScanRunning = false
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         EvaWakeWordEngine.stop()
@@ -66,7 +65,6 @@ class MainActivity : AppCompatActivity() {
         val rootFrame = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#050810")) }
         val mainCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12.dp(), 14.dp(), 12.dp(), 10.dp()) }
 
-        // 1. HEADER
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(4.dp(), 0, 4.dp(), 4.dp()) }
         val titleCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
         titleCol.addView(TextView(this).apply { text = "EVA AI"; textSize = 26f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
@@ -89,20 +87,16 @@ class MainActivity : AppCompatActivity() {
         header.addView(titleCol); header.addView(rightBadges)
         mainCol.addView(header)
 
-        // 2. LIVE PROBING RIBBON
         mainCol.addView(TextView(this).apply {
             text = "PROBING: CPU CLUSTERS • SWEEPING RAM • TESTING THERMALS • AUDITING ADB"
             textSize = 7.6f; typeface = Typeface.MONOSPACE; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#94A3B8")); setPadding(2.dp(), 3.dp(), 2.dp(), 2.dp())
         })
 
-        // 3. 3D VOLUMETRIC QUANTUM ORB HERO
         orbView = EvaQuantumOrbView(this).apply {
             layoutParams = LinearLayout.LayoutParams(-1, 246.dp())
             setOnClickListener { startLiveHardwareScan(true) }
         }
         mainCol.addView(orbView)
-
-        // 4. SEGMENTED LED PROGRESS BAR + CIRCUIT ARMS
         val barRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = (-6).dp(); bottomMargin = 11.dp() }
@@ -119,7 +113,7 @@ class MainActivity : AppCompatActivity() {
         barRow.addView(scanCapsule)
         barRow.addView(View(this).apply { setBackgroundColor(Color.parseColor("#7700F0FF")); layoutParams = LinearLayout.LayoutParams(0, (1.5f * dp).toInt(), 1f) })
         mainCol.addView(barRow)
-        // 5. 2x3 REAL HARDWARE GLASS BENTO GRID
+
         val gridRow1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 9.dp() } }
         val cpuCard = buildHardwareCard(dp, "cpu", false, false, true)
         cpuTitleTv = cpuCard.findViewWithTag("title"); cpuSubTv = cpuCard.findViewWithTag("sub"); cpuDetailTv = cpuCard.findViewWithTag("detail"); cpuMiniBar = cpuCard.findViewWithTag("minibar")
@@ -140,7 +134,6 @@ class MainActivity : AppCompatActivity() {
         thermalSubTv = thermalCard.findViewWithTag("sub"); thermalDetailTv = thermalCard.findViewWithTag("detail")
         (thermalCard.layoutParams as LinearLayout.LayoutParams).leftMargin = 4.5f.dp()
         gridRow2.addView(storageCard); gridRow2.addView(thermalCard); mainCol.addView(gridRow2)
-
         val gridRow3 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 11.dp() } }
         val secCard = buildHardwareCard(dp, "shield", false, false, false)
         secCard.findViewWithTag<TextView>("title").text = "SECURITY & ADB AUDIT"
@@ -153,7 +146,6 @@ class MainActivity : AppCompatActivity() {
         (behavCard.layoutParams as LinearLayout.LayoutParams).leftMargin = 4.5f.dp()
         gridRow3.addView(secCard); gridRow3.addView(behavCard); mainCol.addView(gridRow3)
 
-        // 6. FROSTED GLASS BOTTOM DOCK
         val dock = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(8.dp(), 10.dp(), 8.dp(), 10.dp())
             background = EvaGlassFrame.pill(dp, glowCyan = false, radiusDp = 24f)
@@ -166,7 +158,6 @@ class MainActivity : AppCompatActivity() {
         dock.addView(makeDockItem(dp, "gear", "Settings", null) { showSettingsHub() })
         mainCol.addView(dock)
 
-        // 7. FOOTER
         mainCol.addView(TextView(this).apply {
             text = "Created by: Dipak • 9340680264 • dipakkumargiri07@gmail.com"; textSize = 10f
             typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#94A3B8")); setPadding(0, 9.dp(), 0, 2.dp())
@@ -185,9 +176,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun Float.dp(): Int = (this * resources.displayMetrics.density).toInt()
-
     override fun onNewIntent(intent: Intent?) { super.onNewIntent(intent); if (intent != null) handleLaunchIntent(intent) }
-
     private fun handleLaunchIntent(intent: Intent) {
         if (intent.getStringExtra("eva_launch_mode") == "vision") {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -203,9 +192,7 @@ class MainActivity : AppCompatActivity() {
             background = EvaGlassFrame.card(d, isPurpleAccent = purple, radiusDp = 12f)
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
             val top = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            top.addView(EvaHudIconView(this@MainActivity, icon, if (purple) "#C084FC" else "#38BDF8").apply {
-                layoutParams = LinearLayout.LayoutParams((21 * d).toInt(), (21 * d).toInt()).apply { rightMargin = (7 * d).toInt() }
-            })
+            top.addView(EvaHudIconView(this@MainActivity, icon, if (purple) "#C084FC" else "#38BDF8").apply { layoutParams = LinearLayout.LayoutParams((21 * d).toInt(), (21 * d).toInt()).apply { rightMargin = (7 * d).toInt() } })
             val titles = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
             titles.addView(TextView(this@MainActivity).apply { tag = "title"; text = "UNIT"; textSize = 8.4f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE); maxLines = 1 })
             titles.addView(TextView(this@MainActivity).apply { tag = "sub"; text = "SCANNING..."; textSize = 7.4f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#94A3B8")); maxLines = 1 })
@@ -243,7 +230,6 @@ class MainActivity : AppCompatActivity() {
         floatPillTv.setTextColor(if (isF) Color.parseColor("#00F0FF") else Color.parseColor("#94A3B8"))
         apiSubTv.text = if (!prefs.getString(keyPref, "").isNullOrBlank()) "Gemini 2.5" else "Key Missing"
     }
-
     private fun startLiveHardwareScan(showFixDialog: Boolean) {
         if (isScanRunning) return
         isScanRunning = true; orbView.isScanning = true
