@@ -245,7 +245,58 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun darkDialog() = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+    private fun darkDialog() = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+
+    private fun showNeonMenu(title: String, opts: Array<String>, onPick: (Int) -> Unit) {
+        val d = resources.displayMetrics.density
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((18 * d).toInt(), (16 * d).toInt(), (18 * d).toInt(), (16 * d).toInt())
+            background = TacticalTheme.panelBg(d, "#F20B1120", "#00F0FF", 16f)
+        }
+        box.addView(TextView(this).apply {
+            text = title; textSize = 17f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#00F0FF")); setPadding(0, 0, 0, (12 * d).toInt())
+        })
+        val dlg = AlertDialog.Builder(this).setView(box).create()
+        dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        opts.forEachIndexed { idx, item ->
+            box.addView(TextView(this).apply {
+                text = "▸  $item"; textSize = 14.5f; setTextColor(Color.WHITE)
+                setPadding((12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt())
+                background = TacticalTheme.panelBg(d, "#1A00F0FF", "#4400F0FF", 10f)
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = (8 * d).toInt() }
+                setOnClickListener { dlg.dismiss(); onPick(idx) }
+            })
+        }
+        dlg.show()
+    }
+
+    private fun showNeonReport(title: String, msg: String) {
+        val d = resources.displayMetrics.density
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((20 * d).toInt(), (18 * d).toInt(), (20 * d).toInt(), (16 * d).toInt())
+            background = TacticalTheme.panelBg(d, "#F20B1120", "#00F0FF", 16f)
+        }
+        box.addView(TextView(this).apply {
+            text = title; textSize = 16.5f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#00F0FF")); setPadding(0, 0, 0, (10 * d).toInt())
+        })
+        box.addView(TextView(this).apply {
+            text = msg; textSize = 14f; setTextColor(Color.WHITE); setLineSpacing(6f, 1f)
+            setPadding(0, 0, 0, (14 * d).toInt())
+        })
+        val dlg = AlertDialog.Builder(this).setView(box).create()
+        dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        box.addView(TextView(this).apply {
+            text = "OK"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+            setTextColor(Color.WHITE); setPadding(0, (10 * d).toInt(), 0, (10 * d).toInt())
+            background = TacticalTheme.amberBtnBg(d)
+            setOnClickListener { dlg.dismiss() }
+        })
+        dlg.show()
+    }
 
     private fun refreshStatus() {
         val prefs = getSharedPreferences(prefsName, Context.MODE_PRIVATE)
@@ -262,14 +313,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun runSelfAnalysis() {
-        Toast.makeText(this, "Tactical Self-Analysis chal raha hai...", Toast.LENGTH_SHORT).show()
+        val decor = window.decorView as android.view.ViewGroup
+        var report: EvaDiagReport? = null
         CoroutineScope(Dispatchers.Main).launch {
-            val rep = EvaSelfOptimizer.runFullOptimize(this@MainActivity)
+            report = EvaSelfOptimizer.runFullOptimize(this@MainActivity)
+        }
+        val storm = EvaStormOverlay(this) {
+            val rep = report ?: EvaSelfOptimizer.quickStats(this)
             tacGauge.setSpeed(rep.healthPct.toFloat(), "${rep.latencyMs}MS_PING")
             onlineBadgeTv.text = "● ONLINE • ${rep.healthPct}% ${rep.status}"
             telemetryTv.text = "SYS_HEALTH: [■■■■■■■■■■] ${rep.healthPct}% • LATENCY: ${rep.latencyMs}ms • RAM: ${rep.ramUsedMb}MB"
-            darkDialog().setTitle("Tactical Diagnostic Report (${rep.healthPct}%)").setMessage(rep.summary).setPositiveButton("OK", null).show()
+            showNeonReport("⚡ Tactical Diagnostic Report (${rep.healthPct}%)", rep.summary.ifBlank { "System Optimized & Boosted!" })
         }
+        decor.addView(storm, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
     private fun toggleFloatingEva() {
@@ -296,7 +352,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showRoutinesDialog() {
         val opts = arrayOf("Enable Daily Routines (8 AM & 9 PM)", "Pause Daily Routines", "Test Morning Briefing", "Test Night Wrap-up", "View To-Do & Reminders")
-        darkDialog().setTitle("Autonomous Daily Routines").setItems(opts) { _, which ->
+        showNeonMenu("Autonomous Daily Routines", opts) { which ->
             when (which) {
                 0 -> { EvaRoutineScheduler.scheduleDailyRoutines(this); Toast.makeText(this, "8 AM & 9 PM Routines Enabled!", Toast.LENGTH_SHORT).show() }
                 1 -> { EvaRoutineScheduler.cancelDailyRoutines(this); Toast.makeText(this, "Daily Routines Paused", Toast.LENGTH_SHORT).show() }
@@ -304,7 +360,7 @@ class MainActivity : AppCompatActivity() {
                 3 -> { val t = EvaRoutineScheduler.buildNightWrapUp(this); darkDialog().setTitle("Night Wrap-up").setMessage(t).setPositiveButton("Speak") { _, _ -> EvaSpeechBridge.onSpeak?.invoke(t) }.setNegativeButton("Close", null).show() }
                 4 -> showTodoDialog()
             }
-        }.show()
+        }
     }
 
     private fun showTodoDialog() {
@@ -327,7 +383,7 @@ class MainActivity : AppCompatActivity() {
     private fun showPermissionsHub() {
         val prefs = getSharedPreferences(prefsName, Context.MODE_PRIVATE)
         val opts = arrayOf("Enable Accessibility (Screen Co-Pilot)", "Enable Notification Access (Watchdog)", "Set Emergency SOS Number", "Save Home / Office GPS & Templates")
-        darkDialog().setTitle("Permissions & Safety").setItems(opts) { _, which ->
+        showNeonMenu("Permissions & Safety", opts) { which ->
             when (which) {
                 0 -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 1 -> startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
@@ -339,12 +395,12 @@ class MainActivity : AppCompatActivity() {
                 }
                 3 -> showSmartToolsDialog()
             }
-        }.show()
+        }
     }
 
     private fun showSmartToolsDialog() {
         val opts = arrayOf("Save Current GPS as Home", "Save Current GPS as Office", "Add Quick WhatsApp Template")
-        darkDialog().setTitle("Smart Tools Setup").setItems(opts) { _, which ->
+        showNeonMenu("Smart Tools Setup", opts) { which ->
             when (which) {
                 0 -> Toast.makeText(this, EvaSmartTools.savePlace(this, "home"), Toast.LENGTH_LONG).show()
                 1 -> Toast.makeText(this, EvaSmartTools.savePlace(this, "office"), Toast.LENGTH_LONG).show()
@@ -357,14 +413,14 @@ class MainActivity : AppCompatActivity() {
                         .setNegativeButton("Cancel", null).show()
                 }
             }
-        }.show()
+        }
     }
 
     private fun showSettingsHub() {
         val prefs = getSharedPreferences(prefsName, Context.MODE_PRIVATE)
         val isTxOn = prefs.getBoolean(showTranscriptPref, true)
         val opts = arrayOf(if (isTxOn) "Transcript Box: ON (Tap to Hide)" else "Transcript Box: OFF (Tap to Show)", "Toggle Hey Eva Wake Word", "Configure PC Drop Cloud Keys", "View Eva Learned Memory", "View To-Do & Reminders")
-        darkDialog().setTitle("System Settings").setItems(opts) { _, which ->
+        showNeonMenu("System Settings", opts) { which ->
             when (which) {
                 0 -> { val n = !isTxOn; prefs.edit().putBoolean(showTranscriptPref, n).apply(); Toast.makeText(this, if (n) "Transcript ON" else "Transcript OFF", Toast.LENGTH_SHORT).show() }
                 1 -> {
@@ -382,7 +438,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 4 -> showTodoDialog()
             }
-        }.show()
+        }
     }
 
     private fun showApiKeyDialog() {
