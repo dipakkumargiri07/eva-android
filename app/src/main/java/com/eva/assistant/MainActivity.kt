@@ -243,7 +243,7 @@ class MainActivity : AppCompatActivity() {
         val quick = EvaSelfOptimizer.quickStats(this)
         tacGauge.setSpeed(quick.healthPct.toFloat(), quick.status)
         onlineBadgeTv.text = "● ONLINE • ${quick.healthPct}% OPTIMAL"
-        telemetryTv.text = "SYS_HEALTH: [■■■■■■■■■□] ${quick.healthPct}% • RAM: ${quick.ramUsedMb}MB • CACHE: %.1fMB".format(quick.cacheMb)
+        telemetryTv.text = "SYS_HEALTH: [■■■■■■■■■□] ${quick.healthPct}%% • RAM: ${quick.ramUsedMb}MB • CACHE: %.1fMB".format(quick.cacheMb)
         val isFloating = prefs.getBoolean(floatingActivePref, false)
         tacToggle.isOn = isFloating
         floatingSubTv.text = if (isFloating) "CORE SERVICE: ACTIVE" else "CORE SERVICE: STANDBY"
