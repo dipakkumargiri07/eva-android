@@ -2,89 +2,117 @@ package com.eva.assistant
 
 import android.content.Context
 import android.graphics.*
+import android.view.TextureView
 import android.view.View
+import android.widget.FrameLayout
 import kotlin.math.cos
 import kotlin.math.sin
 
-class EvaQuantumOrbView(context: Context) : View(context) {
-    var isAnimating = true
-    var scoreText = "99.2% OPTIMAL"
-    private var t = 0f
+class EvaQuantumOrbView(context: Context) : FrameLayout(context) {
 
-    private val pGlow = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val pRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val pTick = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val pSphere = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val pRibbon = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
-    private val pSpec = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val pTxt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
-    private val pSub = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#94A3B8"); textAlign = Paint.Align.CENTER; typeface = Typeface.MONOSPACE }
+    private val glRenderer = EvaGLRenderer(isFloatingMode = false)
+    private val textureView = TextureView(context).apply {
+        isOpaque = true
+        surfaceTextureListener = glRenderer
+    }
+    private val hudOverlay = HudDialOverlay(context)
 
-    init { setLayerType(LAYER_TYPE_HARDWARE, null) }
+    var isAnimating: Boolean
+        get() = glRenderer.isRunning
+        set(v) { hudOverlay.isAnim = v; if (v) hudOverlay.invalidate() }
 
-    override fun onDraw(c: Canvas) {
-        if (width <= 0 || height <= 0) return
-        val w = width.toFloat(); val h = height.toFloat(); val d = resources.displayMetrics.density
-        val cx = w / 2f; val cy = h * 0.44f
-        val rOrb = minOf(w, h) * 0.25f
+    var isScanning: Boolean
+        get() = glRenderer.isScanning
+        set(v) { glRenderer.isScanning = v; hudOverlay.invalidate() }
 
-        // 1. 3D Atmospheric Backlight
-        pGlow.shader = RadialGradient(cx, cy, rOrb * 2.1f,
-            intArrayOf(Color.parseColor("#5500F0FF"), Color.parseColor("#33A855F7"), Color.TRANSPARENT),
-            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-        c.drawCircle(cx, cy, rOrb * 2.1f, pGlow)
+    var scanPct: Int = 99
+        set(v) { field = v; glRenderer.scanProgress = v / 100f; hudOverlay.invalidate() }
 
-        // 2. Precision Telemetry Rings & Micro-Ticks
-        val rTick = rOrb * 1.48f
-        for (i in 0 until 90) {
-            val rad = Math.toRadians(i * 4.0 + t * 8.0)
-            val len = if (i % 9 == 0) 9f * d else 4f * d
-            pTick.color = if (i % 9 == 0) Color.parseColor("#8800F0FF") else Color.parseColor("#3394A3B8")
-            pTick.strokeWidth = if (i % 9 == 0) 1.6f * d else 1f * d
-            c.drawLine(cx + (rTick * cos(rad)).toFloat(), cy + (rTick * sin(rad)).toFloat(),
-                cx + ((rTick + len) * cos(rad)).toFloat(), cy + ((rTick + len) * sin(rad)).toFloat(), pTick)
+    var statusMain: String = "HARDWARE HEALTH"
+        set(v) { field = v; hudOverlay.invalidate() }
+
+    var statusSub: String = "REAL-TIME DIAGNOSTICS ACTIVE"
+        set(v) { field = v; hudOverlay.invalidate() }
+
+    init {
+        addView(textureView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(hudOverlay, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    private inner class HudDialOverlay(ctx: Context) : View(ctx) {
+        var isAnim = true
+        private var rot = 0f
+
+        private val pTick = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val pDeg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#B3CBD5E1"); typeface = Typeface.MONOSPACE; textAlign = Paint.Align.CENTER
         }
-        pRing.strokeWidth = 1.2f * d; pRing.color = Color.parseColor("#4400F0FF")
-        c.drawCircle(cx, cy, rOrb * 1.32f, pRing)
-        c.drawCircle(cx, cy, rOrb * 1.62f, pRing)
+        private val pWing = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; color = Color.parseColor("#5538BDF8")
+        }
+        private val pBig = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD
+        }
+        private val pCyan = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#00F0FF"); textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD
+        }
+        private val pSub = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#CBD5E1"); textAlign = Paint.Align.CENTER; typeface = Typeface.MONOSPACE
+        }
 
-        // 3. 3D Iridescent Liquid-Glass Sphere
-        pSphere.shader = RadialGradient(cx - rOrb * 0.3f, cy - rOrb * 0.3f, rOrb * 1.45f,
-            intArrayOf(Color.parseColor("#CC7DD3FC"), Color.parseColor("#8800F0FF"), Color.parseColor("#AA7C3AED"), Color.parseColor("#EE0B1120")),
-            floatArrayOf(0f, 0.32f, 0.72f, 1f), Shader.TileMode.CLAMP)
-        c.drawCircle(cx, cy, rOrb, pSphere)
+        override fun onDraw(c: Canvas) {
+            if (width <= 0 || height <= 0) return
+            val w = width.toFloat(); val h = height.toFloat(); val d = resources.displayMetrics.density
+            val cx = w / 2f; val cy = h / 2f
+            val rOrb = minOf(w, h) * 0.265f
+            val rOuter = rOrb * 1.56f
 
-        // 4. Internal Rotating 3D Plasma Ribbons
-        c.save()
-        c.clipPath(Path().apply { addCircle(cx, cy, rOrb * 0.96f, Path.Direction.CW) })
-        for (k in 0..2) {
-            c.save()
-            c.rotate(t * (26f + k * 14f) * (if (k % 2 == 0) 1 else -1), cx, cy)
-            pRibbon.strokeWidth = (3.5f - k * 0.7f) * d
-            pRibbon.color = when (k) {
-                0 -> Color.parseColor("#AA00F0FF")
-                1 -> Color.parseColor("#99C084FC")
-                else -> Color.parseColor("#88F472B6")
+            // 1. Compass Degree Labels (0° to 330°)
+            pDeg.textSize = 8.5f * d
+            for (deg in 0 until 360 step 30) {
+                val rad = Math.toRadians((deg - 90).toDouble())
+                val tx = cx + (rOuter * 1.13f * cos(rad)).toFloat()
+                val ty = cy + (rOuter * 1.13f * sin(rad)).toFloat() + 3f * d
+                c.drawText("${deg}°", tx, ty, pDeg)
             }
-            val ov = RectF(cx - rOrb * 0.92f, cy - rOrb * (0.42f + k * 0.14f), cx + rOrb * 0.92f, cy + rOrb * (0.42f + k * 0.14f))
-            c.drawOval(ov, pRibbon)
-            c.restore()
+
+            // 2. Radial Micro-Ticks around Compass Ring
+            for (i in 0 until 120) {
+                val rad = Math.toRadians(i * 3.0 - rot)
+                val maj = i % 10 == 0
+                val r1 = rOuter * (if (maj) 0.90f else 0.94f)
+                pTick.strokeWidth = if (maj) 1.5f * d else 0.9f * d
+                pTick.color = if (maj) Color.parseColor("#CC00F0FF") else Color.parseColor("#5538BDF8")
+                c.drawLine(
+                    cx + (r1 * cos(rad)).toFloat(), cy + (r1 * sin(rad)).toFloat(),
+                    cx + (rOuter * cos(rad)).toFloat(), cy + (rOuter * sin(rad)).toFloat(), pTick
+                )
+            }
+
+            // 3. Four Diagonal Radar Wing Brackets (Matching Reference 54177_2)
+            pWing.strokeWidth = 1.2f * d
+            val rWing = rOuter * 1.19f
+            val wingRect = RectF(cx - rWing, cy - rWing, cx + rWing, cy + rWing)
+            for (startDeg in listOf(-62f, 28f, 118f, 208f)) {
+                c.drawArc(wingRect, startDeg, 34f, false, pWing)
+            }
+
+            // 4. Center Crisp Telemetry Typography
+            pBig.textSize = 36f * d
+            pBig.setShadowLayer(14f, 0f, 0f, Color.parseColor("#CC000000"))
+            c.drawText("$scanPct%", cx, cy + 5f * d, pBig)
+
+            pCyan.textSize = 10f * d
+            pCyan.letterSpacing = 0.05f
+            c.drawText(statusMain, cx, cy + 21f * d, pCyan)
+
+            pSub.textSize = 7.5f * d
+            c.drawText(statusSub, cx, cy + 32f * d, pSub)
+
+            if (isAnim) {
+                rot = (rot + (if (isScanning) 0.8f else 0.25f)) % 360f
+                postInvalidateDelayed(30)
+            }
         }
-        c.restore()
-
-        // 5. 3D Top-Left Specular Glass Highlight & Rim
-        pSpec.shader = RadialGradient(cx - rOrb * 0.38f, cy - rOrb * 0.38f, rOrb * 0.55f,
-            Color.parseColor("#BBFFFFFF"), Color.TRANSPARENT, Shader.TileMode.CLAMP)
-        c.drawCircle(cx - rOrb * 0.32f, cy - rOrb * 0.32f, rOrb * 0.45f, pSpec)
-        pRing.strokeWidth = 2f * d; pRing.color = Color.parseColor("#88E0F2FE")
-        c.drawCircle(cx, cy, rOrb, pRing)
-
-        // 6. Readout Below Orb
-        pTxt.textSize = 18f * d
-        c.drawText(scoreText, cx, cy + rOrb * 1.88f, pTxt)
-        pSub.textSize = 9.5f * d
-        c.drawText("SYS_SPEED & INTEGRITY", cx, cy + rOrb * 2.12f, pSub)
-
-        if (isAnimating) { t += 0.035f; postInvalidateDelayed(28) }
     }
 }

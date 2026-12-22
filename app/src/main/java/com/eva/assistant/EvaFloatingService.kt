@@ -19,19 +19,20 @@ import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 
 class EvaFloatingService : Service() {
 
     private lateinit var windowManager: WindowManager
-    private lateinit var parentLayout: FrameLayout
-    private lateinit var orbContainer: LinearLayout
+    private lateinit var rootLayout: LinearLayout
+    private lateinit var orbStack: FrameLayout
     private lateinit var orbView: EvaFloatingOrbView
     private lateinit var tagView: TextView
-    private lateinit var menuPill: LinearLayout
+    private lateinit var verticalDock: LinearLayout
 
     private var params = WindowManager.LayoutParams()
-    private var isMenuExpanded = false
+    private var isDockExpanded = true
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -44,94 +45,94 @@ class EvaFloatingService : Service() {
         val dp = resources.displayMetrics.density
         fun Int.dp() = (this * dp).toInt()
 
-        // 1. Main Overlay Layout Container
-        parentLayout = FrameLayout(this)
-
-        // Vertical orb + tag stack
-        orbContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-        }
-
-        // "EVA • ACTIVE" Frosted Tag Badge
-        tagView = TextView(this).apply {
-            text = "EVA • ACTIVE"
-            textSize = 7.5f; typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#00F0FF"))
-            setPadding(7.dp(), 3.dp(), 7.dp(), 3.dp())
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#DD0B1120"))
-                setStroke((1.2f * dp).toInt(), Color.parseColor("#5500F0FF"))
-                cornerRadius = 10f * dp
-            }
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = 2.dp()
-            }
-        }
-        orbContainer.addView(tagView)
-
-        // 3D Quantum Orb
-        orbView = EvaFloatingOrbView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(72.dp(), 72.dp())
-        }
-        orbContainer.addView(orbView)
-        parentLayout.addView(orbContainer)
-
-        // 2. Expandable Action Pill (🎙 • 🔍 • ⚙)
-        menuPill = LinearLayout(this).apply {
+        // Horizontal container: [ 3D Galactic Orb + EVA•ACTIVE Badge ] + [ Vertical Action Dock ]
+        rootLayout = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(10.dp(), 6.dp(), 10.dp(), 6.dp())
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#DD0B1120"))
-                setStroke((1.2f * dp).toInt(), Color.parseColor("#4400F0FF"))
-                cornerRadius = 18f * dp
-            }
-            visibility = View.GONE
-            alpha = 0f
-            translationX = -20f * dp
         }
 
-        // Mic Action
-        menuPill.addView(EvaIconView(this, "mic", "#00F0FF").apply {
-            layoutParams = LinearLayout.LayoutParams(18.dp(), 18.dp()).apply { rightMargin = 12.dp() }
-            setOnClickListener {
-                Intent(this@EvaFloatingService, MainActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    startActivity(this)
-                }
-            }
-        })
-
-        // Vision/Scan Action
-        menuPill.addView(EvaIconView(this, "vision", "#00F0FF").apply {
-            layoutParams = LinearLayout.LayoutParams(18.dp(), 18.dp()).apply { rightMargin = 12.dp() }
-            setOnClickListener {
-                Intent(this@EvaFloatingService, MainActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    startActivity(this)
-                }
-            }
-        })
-
-        // Settings Action
-        menuPill.addView(EvaIconView(this, "gear", "#00F0FF").apply {
-            layoutParams = LinearLayout.LayoutParams(18.dp(), 18.dp())
-            setOnClickListener {
-                Intent(this@EvaFloatingService, MainActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    startActivity(this)
-                }
-            }
-        })
-
-        val menuParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
-            gravity = Gravity.CENTER_VERTICAL or Gravity.END
-            rightMargin = 78.dp()
+        // 1. 3D Galactic Orb + Top Floating "EVA • ACTIVE" Badge (Exact Reference 54176_2)
+        orbStack = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(168.dp(), 168.dp())
         }
-        parentLayout.addView(menuPill, menuParams)
 
-        // 3. Window Manager Layout Params
+        orbView = EvaFloatingOrbView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        }
+        orbStack.addView(orbView)
+
+        tagView = TextView(this).apply {
+            text = "EVA • ACTIVE"
+            textSize = 9.5f; typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.06f
+            setTextColor(Color.parseColor("#E2E8F0"))
+            setPadding(12.dp(), 4.dp(), 12.dp(), 4.dp())
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#CC1E293B"), Color.parseColor("#CC0F172A"))
+            ).apply {
+                setStroke((1.1f * dp).toInt(), Color.parseColor("#667DD3FC"))
+                cornerRadius = 14f * dp
+            }
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                topMargin = 10.dp()
+            }
+        }
+        orbStack.addView(tagView)
+        rootLayout.addView(orbStack)
+
+        // 2. Vertical Right-Side Frosted Glass Action Pill [ 🎙 | 🔍 | ⚙ ]
+        verticalDock = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(8.dp(), 12.dp(), 8.dp(), 12.dp())
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#CC1E293B"), Color.parseColor("#CC0B1120"))
+            ).apply {
+                setStroke((1.2f * dp).toInt(), Color.parseColor("#667DD3FC"))
+                cornerRadius = 22f * dp
+            }
+            layoutParams = LinearLayout.LayoutParams(44.dp(), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                leftMargin = (-14).dp()
+            }
+        }
+
+        fun addDockAction(iconKind: String, onTap: () -> Unit) {
+            val btn = EvaHudIconView(this, iconKind, "#CBD5E1").apply {
+                layoutParams = LinearLayout.LayoutParams(22.dp(), 22.dp()).apply {
+                    topMargin = 6.dp(); bottomMargin = 6.dp()
+                }
+                setOnClickListener { onTap() }
+            }
+            verticalDock.addView(btn)
+        }
+
+        fun addDivider() {
+            verticalDock.addView(View(this).apply {
+                setBackgroundColor(Color.parseColor("#3394A3B8"))
+                layoutParams = LinearLayout.LayoutParams(22.dp(), (1f * dp).toInt()).apply {
+                    topMargin = 4.dp(); bottomMargin = 4.dp()
+                }
+            })
+        }
+
+        addDockAction("mic") {
+            Toast.makeText(this, "Eva Voice Command Ready", Toast.LENGTH_SHORT).show()
+            openMainApp("voice")
+        }
+        addDivider()
+        addDockAction("vision") {
+            Toast.makeText(this, "Opening Eva Vision Scanner", Toast.LENGTH_SHORT).show()
+            openMainApp("vision")
+        }
+        addDivider()
+        addDockAction("gear") {
+            openMainApp("dashboard")
+        }
+
+        rootLayout.addView(verticalDock)
+
         val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
@@ -146,79 +147,72 @@ class EvaFloatingService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = resources.displayMetrics.widthPixels - 92.dp()
-            y = resources.displayMetrics.heightPixels / 2 - 50.dp()
+            x = resources.displayMetrics.widthPixels - 196.dp()
+            y = (resources.displayMetrics.heightPixels * 0.36f).toInt()
         }
 
-        windowManager.addView(parentLayout, params)
-        setupDragAndTouchPhysics()
+        windowManager.addView(rootLayout, params)
+        setupDragPhysics()
     }
 
-    private fun toggleMenu() {
-        isMenuExpanded = !isMenuExpanded
-        val dp = resources.displayMetrics.density
-        if (isMenuExpanded) {
-            menuPill.visibility = View.VISIBLE
-            menuPill.animate()
-                .alpha(1f)
-                .translationX(0f)
-                .setDuration(280)
-                .setInterpolator(OvershootInterpolator(1.2f))
-                .start()
+    private fun openMainApp(mode: String) {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra("eva_launch_mode", mode)
+        }
+        startActivity(intent)
+    }
+
+    private fun toggleVerticalDock() {
+        isDockExpanded = !isDockExpanded
+        if (isDockExpanded) {
+            verticalDock.visibility = View.VISIBLE
+            verticalDock.animate().alpha(1f).scaleY(1f).setDuration(240)
+                .setInterpolator(OvershootInterpolator(1.2f)).start()
         } else {
-            menuPill.animate()
-                .alpha(0f)
-                .translationX(-20f * dp)
-                .setDuration(220)
-                .withEndAction { menuPill.visibility = View.GONE }
-                .start()
+            verticalDock.animate().alpha(0f).scaleY(0.7f).setDuration(180)
+                .withEndAction { verticalDock.visibility = View.GONE }.start()
         }
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun setupDragAndTouchPhysics() {
-        var initialX = 0
-        var initialY = 0
-        var initialTouchX = 0f
-        var initialTouchY = 0f
-        var isDragging = false
+    private fun setupDragPhysics() {
+        var initX = 0; var initY = 0
+        var touchX = 0f; var touchY = 0f
+        var dragging = false
 
-        orbView.setOnTouchListener { _, event ->
-            when (event.action) {
+        orbStack.setOnTouchListener { _, e ->
+            when (e.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    initialX = params.x
-                    initialY = params.y
-                    initialTouchX = event.rawX
-                    initialTouchY = event.rawY
-                    isDragging = false
+                    initX = params.x; initY = params.y
+                    touchX = e.rawX; touchY = e.rawY
+                    dragging = false
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val dx = event.rawX - initialTouchX
-                    val dy = event.rawY - initialTouchY
-                    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
-                        isDragging = true
-                    }
-                    if (isDragging) {
-                        params.x = (initialX + dx).toInt()
-                        params.y = (initialY + dy).toInt()
-                        windowManager.updateViewLayout(parentLayout, params)
+                    val dx = e.rawX - touchX
+                    val dy = e.rawY - touchY
+                    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) dragging = true
+                    if (dragging) {
+                        params.x = (initX + dx).toInt()
+                        params.y = (initY + dy).toInt()
+                        windowManager.updateViewLayout(rootLayout, params)
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!isDragging) {
-                        toggleMenu()
+                    if (!dragging) {
+                        toggleVerticalDock()
                     } else {
-                        // Spring Snap to nearest edge
-                        val screenWidth = resources.displayMetrics.widthPixels
-                        val targetX = if (params.x + parentLayout.width / 2 < screenWidth / 2) 8 else screenWidth - parentLayout.width - 8
+                        val sw = resources.displayMetrics.widthPixels
+                        val targetX = if (params.x + rootLayout.width / 2 < sw / 2) 0
+                                      else sw - rootLayout.width
                         ValueAnimator.ofInt(params.x, targetX).apply {
-                            duration = 350
+                            duration = 320
                             interpolator = OvershootInterpolator(1.1f)
                             addUpdateListener {
                                 params.x = it.animatedValue as Int
-                                windowManager.updateViewLayout(parentLayout, params)
+                                try { windowManager.updateViewLayout(rootLayout, params) } catch (_: Exception) {}
                             }
                             start()
                         }
@@ -232,15 +226,15 @@ class EvaFloatingService : Service() {
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val chan = NotificationChannel("eva_float_ch", "Eva Floating Core", NotificationManager.IMPORTANCE_LOW)
-            getSystemService(NotificationManager::class.java).createNotificationChannel(chan)
+            val ch = NotificationChannel("eva_float_ch", "Eva Floating Core", NotificationManager.IMPORTANCE_LOW)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
         }
     }
 
     private fun buildNotification(): Notification {
         return NotificationCompat.Builder(this, "eva_float_ch")
-            .setContentTitle("Eva Quantum Floating Core")
-            .setContentText("Eva AI Assistant Overlay Active")
+            .setContentTitle("Eva Quantum Core")
+            .setContentText("EVA • ACTIVE")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
@@ -248,8 +242,8 @@ class EvaFloatingService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (::parentLayout.isInitialized) {
-            windowManager.removeView(parentLayout)
+        if (::rootLayout.isInitialized) {
+            try { windowManager.removeView(rootLayout) } catch (_: Exception) {}
         }
     }
 }
