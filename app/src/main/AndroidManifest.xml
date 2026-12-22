@@ -46,7 +46,7 @@
         </activity>
 
         <service
-            android:name=".EvaFloatingService"
+            android:name=".EvaFloatingService" android:foregroundServiceType="specialUse"
             android:exported="false"
             android:foregroundServiceType="microphone" />
         <service

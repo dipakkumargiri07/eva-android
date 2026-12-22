@@ -92,7 +92,7 @@ class MainActivity : AppCompatActivity() {
         })
 
         orbView = EvaQuantumOrbView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 226.dp())
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 252.dp())
             setOnClickListener { startLiveHardwareScan(true) }
         }
         mainCol.addView(orbView)
@@ -112,7 +112,7 @@ class MainActivity : AppCompatActivity() {
         barRow.addView(scanCapsule)
         barRow.addView(View(this).apply { setBackgroundColor(Color.parseColor("#6600F0FF")); layoutParams = LinearLayout.LayoutParams(0, (1.5f * dp).toInt(), 1f) })
         mainCol.addView(barRow)
-        val gridRow1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 7.dp() } }
+        val gridRow1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 10.dp() } }
         val cpuCard = buildHardwareCard(dp, "cpu", "#5500F0FF", false, true)
         cpuTitleTv = cpuCard.findViewWithTag("title"); cpuSubTv = cpuCard.findViewWithTag("sub"); cpuDetailTv = cpuCard.findViewWithTag("detail"); cpuMiniBar = cpuCard.findViewWithTag("minibar")
         (cpuCard.layoutParams as LinearLayout.LayoutParams).rightMargin = 4.dp()
@@ -122,7 +122,7 @@ class MainActivity : AppCompatActivity() {
         (ramCard.layoutParams as LinearLayout.LayoutParams).leftMargin = 4.dp()
         gridRow1.addView(cpuCard); gridRow1.addView(ramCard); mainCol.addView(gridRow1)
 
-        val gridRow2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 7.dp() } }
+        val gridRow2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 10.dp() } }
         val storageCard = buildHardwareCard(dp, "storage", "#5500F0FF", true, false)
         storageCard.findViewWithTag<TextView>("title").text = "STORAGE & CACHE MATRIX"
         storageSubTv = storageCard.findViewWithTag("sub"); storageDetailTv = storageCard.findViewWithTag("detail"); storageSpinner = storageCard.findViewWithTag("spinner")
